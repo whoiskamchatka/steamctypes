@@ -3,14 +3,66 @@
 Auto-generated, pure-Python Steamworks bindings, built on `ctypes`: no compiled extension and no
 runtime dependencies.
 
-> **Status: early development.** Nothing is implemented yet. The repository contains only the
-> project setup, and the package is not published on PyPI.
+> **Status: early development.** The Steam session, callbacks, call results and the raw interface
+> layer work. A Pythonic high-level API comes next. The package is not published on PyPI yet.
 
 ## Requirements
 
 - 64-bit CPython 3.11 or newer
-- Windows, Linux or macOS
-- The Steamworks SDK, downloaded from Valve
+- Windows x64, Linux x64 or macOS
+- The `steam_api` library from Steamworks SDK 1.65 (`steamctypes.SDK_VERSION`), which your game
+  ships next to it
+- A running Steam client
+
+steamctypes looks for the library in the folder of the frozen executable or PyInstaller bundle,
+then next to the main script. Pass `lib_path` to `Steam()` or set `STEAMCTYPES_LIB` to use a
+specific file or folder instead. The current directory is never searched.
+
+## Usage
+
+```python
+from steamctypes import Steam
+from steamctypes.structs import PersonaStateChange_t
+
+with Steam() as steam:
+    print(steam.raw.ISteamFriends.GetPersonaName())
+
+    @steam.on(PersonaStateChange_t)
+    def persona_changed(event: PersonaStateChange_t) -> None:
+        print("persona changed:", event.m_ulSteamID)
+
+    call = steam.raw.ISteamUserStats.FindLeaderboard("Feet Traveled")
+    print("leaderboard handle:", call.wait(timeout=10).m_hSteamLeaderboard)
+
+    while True:  # your game loop
+        steam.run_callbacks()
+```
+
+Outside Steam, put a `steam_appid.txt` with your app id next to the game, or call
+`restart_app_if_necessary(app_id)` first and exit if it returns `True`.
+
+Callback handlers run on the thread that calls `run_callbacks()` or `CallResult.wait()`;
+steamctypes starts no threads of its own.
+
+## Raw interfaces
+
+`steam.raw` has an attribute for every Steamworks interface a user session can reach, such as
+`ISteamFriends` or `ISteamUserStats`. Methods and parameters keep the names of the Steamworks API,
+so the [Steamworks documentation](https://partner.steamgames.com/doc/api) applies to them. Values
+are converted both ways:
+
+- A method returns its result, then everything Steam writes through pointers, as a tuple.
+- Strings are `str`, Steam IDs `SteamID` (or `int` going in), arrays and buffers Python sequences
+  and `bytes`. Their counts are filled in, and outputs stop at the length Steam reports.
+- Integers are checked against their C type instead of being truncated.
+- Methods that return a call result return a `CallResult`.
+
+Structs, enums and constants live in `steamctypes.structs`, `steamctypes.enums` and
+`steamctypes.constants`.
+
+Memory stays Steam's or yours, as in C: pointer fields of a callback struct are valid only while its
+handler runs, a struct a method returns by pointer may point into memory Steam frees later, and
+whatever you pass Steam a pointer to must stay alive as long as Steam uses it.
 
 ## The Steamworks SDK is not included
 
