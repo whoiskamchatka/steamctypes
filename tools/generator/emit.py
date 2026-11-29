@@ -449,7 +449,9 @@ class _MethodWriter:
         # Each parameter's local is its name after an underscore, so the result takes another
         # name when a parameter is called result, as in GetLocalPingLocation.
         self.result = "_returned" if "result" in names else "_result"
-        _check_unique([*(f"_{n}" for n in names), self.result, "_call"], f"locals of {self.where}")
+        _check_unique(
+            [*(f"_{n}" for n in names), self.result, "_call", "_raw"], f"locals of {self.where}"
+        )
         self.signature: list[str] = []
         self.prepare: list[str] = []
         self.args: list[str] = []
