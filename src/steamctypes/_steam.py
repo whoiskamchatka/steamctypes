@@ -15,6 +15,7 @@ from steamctypes._generated.interfaces import UserInterfaces
 from steamctypes._loader import find_library, load_library
 from steamctypes._native import Native, check_compatible
 from steamctypes.apps import Apps
+from steamctypes.cloud import Cloud
 from steamctypes.errors import (
     NoSteamClientError,
     SteamError,
@@ -118,6 +119,11 @@ class Steam:
     def leaderboards(self) -> Leaderboards:
         """The app's leaderboards."""
         return self._area(Leaderboards)
+
+    @property
+    def cloud(self) -> Cloud:
+        """The app's files in the user's Steam Cloud."""
+        return self._area(Cloud)
 
     @property
     def overlay(self) -> Overlay:

@@ -5,8 +5,8 @@ runtime dependencies.
 
 > **Status: early development.** The Steam session, callbacks, call results and the raw interface
 > layer work, and so does a Pythonic API for the user and their friends, achievements and stats,
-> leaderboards, the overlay, the app and its DLC, and the Steam client. The package is not
-> published on PyPI yet.
+> leaderboards, Steam Cloud files, the overlay, the app and its DLC, and the Steam client. The
+> package is not published on PyPI yet.
 
 ## Requirements
 
@@ -85,6 +85,22 @@ for entry in board.entries(1, 10).wait(timeout=10):
 ```
 
 `entries_around_user()`, `friend_entries()` and `user_entries(users)` download other ranges.
+
+## Steam Cloud
+
+`steam.cloud` reads and writes the app's files in the user's Steam Cloud by name. Steam keeps a
+copy on the computer and syncs it with the cloud:
+
+```python
+if steam.cloud.exists("save1.dat"):
+    save = steam.cloud.read("save1.dat")
+with steam.cloud.batch():  # synced together
+    steam.cloud.write("save1.dat", save)
+    steam.cloud.write("settings.ini", settings)
+```
+
+Reading or deleting a missing file raises `FileNotFoundError`; a write Steam refuses raises
+`SteamError`.
 
 ## The overlay, the app and the Steam client
 
