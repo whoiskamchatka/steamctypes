@@ -9,8 +9,12 @@ from steamctypes._generated.interfaces import UserInterfaces
 from steamctypes.errors import SteamError
 from steamctypes.types import SteamID
 
-# The app id is the low 24 bits of a game id; the rest tells mods and shortcuts apart.
+# A game id holds an app id in its low 24 bits and its type in the 8 above. Only type 0, a Steam
+# app, has a real app id: a shortcut to a non-Steam game has 0 there.
 _APP_ID_MASK = 0xFF_FFFF
+_TYPE_SHIFT = 24
+_TYPE_MASK = 0xFF
+_TYPE_APP = 0
 _AVATAR_LOADING = -1  # the image handle while Steam fetches an avatar
 
 
@@ -97,13 +101,15 @@ class Friends:
         raw = self._raw
         playing, game = raw.GetFriendGamePlayed(user)
         lobby = game.m_steamIDLobby.m_steamid
+        game_id = game.m_gameID.m_ulGameID
+        in_app = playing and (game_id >> _TYPE_SHIFT) & _TYPE_MASK == _TYPE_APP
         return Friend(
             steam_id=SteamID(int(user)),
             name=raw.GetFriendPersonaName(user),
             nickname=raw.GetPlayerNickname(user) or None,
             state=PersonaState(raw.GetFriendPersonaState(user)),
             level=raw.GetFriendSteamLevel(user),
-            app_id=game.m_gameID.m_ulGameID & _APP_ID_MASK if playing else None,
+            app_id=game_id & _APP_ID_MASK if in_app else None,
             lobby=SteamID(lobby) if playing and lobby else None,
         )
 

@@ -72,11 +72,11 @@ class Leaderboard:
 
     @property
     def sort_method(self) -> SortMethod:
-        return SortMethod(self._raw.GetLeaderboardSortMethod(self.handle))
+        return SortMethod(self._setting(self._raw.GetLeaderboardSortMethod(self.handle)))
 
     @property
     def display_type(self) -> DisplayType:
-        return DisplayType(self._raw.GetLeaderboardDisplayType(self.handle))
+        return DisplayType(self._setting(self._raw.GetLeaderboardDisplayType(self.handle)))
 
     def upload(
         self, score: int, details: Sequence[int] = (), *, force: bool = False
@@ -109,6 +109,12 @@ class Leaderboard:
         """The entries of these users, at most 100; users without one are left out."""
         call = self._raw.DownloadLeaderboardEntriesForUsers(self.handle, users)
         return call.map(self._entries)
+
+    def _setting(self, value: int) -> int:
+        # Steam reports 0, "none", for a handle it does not know.
+        if not value:
+            raise SteamError(f"Steam does not know {self!r}")
+        return value
 
     def _download(self, request: int, start: int, end: int) -> CallResult[list[LeaderboardEntry]]:
         call = self._raw.DownloadLeaderboardEntries(self.handle, request, start, end)

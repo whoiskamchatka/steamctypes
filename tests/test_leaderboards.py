@@ -3,10 +3,12 @@
 import ctypes
 from typing import TYPE_CHECKING
 
-from steamctypes import Steam, SteamID
+import pytest
+
+from steamctypes import Steam, SteamError, SteamID
 from steamctypes.constants import k_UGCHandleInvalid
 from steamctypes.enums import ELeaderboardDataRequest, ELeaderboardUploadScoreMethod
-from steamctypes.leaderboards import LeaderboardEntry, UploadedScore
+from steamctypes.leaderboards import Leaderboard, LeaderboardEntry, UploadedScore
 from steamctypes.structs import (
     LeaderboardEntry_t,
     LeaderboardFindResult_t,
@@ -99,3 +101,13 @@ def test_upload_a_score_and_read_the_top_entries(steam: Steam, fake: FakeSteamLi
         LeaderboardEntry(SteamID(FIRST_USER), 1, 1000, (7,), ugc=None),
         LeaderboardEntry(SteamID(FIRST_USER + 1), 2, 999, (7,), ugc=None),
     ]
+
+
+def test_a_leaderboard_steam_does_not_know(steam: Steam, fake: FakeSteamLibrary) -> None:
+    def sort_method(this: int, board: int) -> int:
+        return 0  # what Steam reports for a handle it does not know
+
+    fake.define(PREFIX + "GetLeaderboardSortMethod", sort_method)
+    board = Leaderboard(steam.raw.ISteamUserStats, 0xDEAD, "Gone")
+    with pytest.raises(SteamError, match=r"does not know Leaderboard\('Gone'\)"):
+        _ = board.sort_method
