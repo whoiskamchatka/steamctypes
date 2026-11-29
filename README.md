@@ -9,7 +9,7 @@ runtime dependencies.
 ## Requirements
 
 - 64-bit CPython 3.11 or newer
-- Windows x64, Linux x64 or macOS
+- Windows x64, Linux x64 or ARM64, or macOS
 - The `steam_api` library from Steamworks SDK 1.65 (`steamctypes.SDK_VERSION`), which your game
   ships next to it
 - A running Steam client
