@@ -6709,18 +6709,16 @@ class ISteamRemotePlay(_raw.Interface):
         )
 
     def CreateMouseCursor(
-        self, nWidth: int, nHeight: int, nHotX: int, nHotY: int, pBGRA: _raw.Bytes
+        self, nWidth: int, nHeight: int, nHotX: int, nHotY: int, pBGRA: object, nPitch: int
     ) -> int:
-        _nPitch = _raw.integer(_raw.length("nPitch", pBGRA), 32, True, "nPitch")
-        _pBGRA = _raw.buffer(pBGRA)
         _result = self._call(
             "SteamAPI_ISteamRemotePlay_CreateMouseCursor",
             _raw.integer(nWidth, 32, True, "nWidth"),
             _raw.integer(nHeight, 32, True, "nHeight"),
             _raw.integer(nHotX, 32, True, "nHotX"),
             _raw.integer(nHotY, 32, True, "nHotY"),
-            _pBGRA,
-            _nPitch,
+            pBGRA,
+            _raw.integer(nPitch, 32, True, "nPitch"),
         )
         return _result
 
