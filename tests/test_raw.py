@@ -10,7 +10,7 @@ import pytest
 from steamctypes import CallResult, Steam, SteamError, SteamID
 from steamctypes._generated.functions import ACCESSORS
 from steamctypes._generated.interfaces import UserInterfaces
-from steamctypes._generated.structs import CSteamID, SteamItemDetails_t
+from steamctypes.structs import CSteamID, SteamItemDetails_t
 from tests.fake_steam import FakeSteamLibrary
 
 if TYPE_CHECKING:
