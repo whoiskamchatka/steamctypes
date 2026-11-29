@@ -207,7 +207,7 @@ def test_interface_methods_convert_arguments_and_outputs(
         return sum(values[:count])
 
     def history(this: int, data: ctypes.Array[ctypes.c_uint64], size: int) -> int:
-        assert len(data) == size // 8
+        assert size == ctypes.sizeof(data)
         data[:3] = [7, 8, 9]
         return 3
 
@@ -237,6 +237,7 @@ def test_interface_methods_convert_arguments_and_outputs(
     # The count is a uint8 here, as a 4 GiB buffer would be for a uint32 count.
     with pytest.raises(ValueError, match="cValues must be an unsigned 8-bit integer"):
         widgets.Sum(list(range(256)))
-    assert widgets.History(32) == (3, [7, 8, 9])
+    # 36 bytes hold four elements, and Steam must not be told of the four left over.
+    assert widgets.History(36) == (3, [7, 8, 9])
     distance, widget = widgets.Locate()
     assert (distance, widget.a) == (2.5, 9)

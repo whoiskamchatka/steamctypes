@@ -611,8 +611,15 @@ class _MethodWriter:
                 ctype = self.refs.expression(target)
                 capacity = self.capacity(param)
                 if param.bytes_size:
+                    sized = self.params.get(param.size or "")
+                    if sized is None or sized.role is not Role.CAPACITY:
+                        raise EmitError(f"{self.where}({param.name}): bytes need a capacity")
                     self.uses.add("ctypes")
-                    capacity = f"{capacity} // ctypes.sizeof({ctype})"
+                    element = f"ctypes.sizeof({ctype})"
+                    # Steam may write as many bytes as it is told, so it is told only whole
+                    # elements: those are all the array has room for.
+                    self.prepare.append(f"{capacity} -= {capacity} % {element}")
+                    capacity = f"{capacity} // {element}"
                 self.prepare.append(f"{local} = _raw.out_array({ctype}, {capacity})")
                 self.args.append(local)
                 elements = f"_raw.items({local}{self.count(param)})"
