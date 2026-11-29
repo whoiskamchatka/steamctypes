@@ -2,6 +2,7 @@ import ctypes
 import pickle
 import threading
 import time
+import warnings
 
 import pytest
 
@@ -141,11 +142,31 @@ def test_call_results(steam: Steam, fake: FakeSteamLibrary) -> None:
         fake.post(SteamAPICallCompleted_t.k_iCallback, bytes(completed))
     with pytest.warns(SteamWarning, match="another SDK version") as warned:
         steam.run_callbacks()
-    assert len(warned) == 1
+    assert [warning.filename for warning in warned] == [__file__]
     for call in mismatched:
         with pytest.raises(CallResultError, match="another SDK version") as failure:
             call.result()
         assert str(pickle.loads(pickle.dumps(failure.value))) == str(failure.value)
+
+
+def test_mismatched_call_result_settles_when_its_warning_raises(
+    steam: Steam, fake: FakeSteamLibrary
+) -> None:
+    handle, call = find(fake)
+    completed = SteamAPICallCompleted_t(
+        m_hAsyncCall=handle,
+        m_iCallback=LeaderboardFindResult_t.k_iCallback,
+        m_cubParam=ctypes.sizeof(LeaderboardFindResult_t) + 1,
+    )
+    fake.post(SteamAPICallCompleted_t.k_iCallback, bytes(completed))
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", SteamWarning)
+        with pytest.raises(ExceptionGroup) as raised:
+            steam.run_callbacks()
+    assert [type(error) for error in raised.value.exceptions] == [SteamWarning]
+    # Settled: wait() returns at once instead of hanging on a call nobody will complete.
+    with pytest.raises(CallResultError, match="another SDK version"):
+        call.wait()
 
 
 def test_wait_while_another_thread_dispatches(steam: Steam, fake: FakeSteamLibrary) -> None:
