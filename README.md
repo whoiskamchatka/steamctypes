@@ -4,8 +4,9 @@ Auto-generated, pure-Python Steamworks bindings, built on `ctypes`: no compiled 
 runtime dependencies.
 
 > **Status: early development.** The Steam session, callbacks, call results and the raw interface
-> layer work, and so does a Pythonic API for the user and their friends, the overlay, the app
-> and its DLC, and the Steam client. The package is not published on PyPI yet.
+> layer work, and so does a Pythonic API for the user and their friends, achievements and stats,
+> leaderboards, the overlay, the app and its DLC, and the Steam client. The package is not
+> published on PyPI yet.
 
 ## Requirements
 
@@ -52,6 +53,38 @@ steamctypes starts no threads of its own.
 the game they are playing; `steam.friends.get(steam_id)` does the same for any user.
 `steam.friends.avatar(steam_id)` returns an avatar as RGBA pixels, once Steam has fetched it, and
 `set_rich_presence(key, value)` shows friends what the user is doing.
+
+## Achievements and stats
+
+`steam.stats` reads and changes the achievements and stats the app defines on the Steamworks site,
+by their API names. Steam loads them as the session starts, and sends changes to its servers on
+`store()`:
+
+```python
+steam.stats.unlock("ACH_WIN_ONE_GAME")
+steam.stats.set_int("NumGames", steam.stats.get_int("NumGames") + 1)
+steam.stats.store()
+```
+
+When Steam refuses a change, for example for an unknown name or before the stats have arrived,
+the method raises `SteamError`. `global_achievement_percentages()` returns a `CallResult` of a
+`dict` from API name to percentage; `CallResult.map(fn)` converts any call result the same way,
+as soon as it completes.
+
+## Leaderboards
+
+`steam.leaderboards` finds leaderboards by name. Finding, uploading and downloading are calls to
+Steam's servers, so they return a `CallResult`:
+
+```python
+board = steam.leaderboards.find("Feet Traveled").wait(timeout=10)
+uploaded = board.upload(1234).wait(timeout=10)
+print("rank", uploaded.rank)
+for entry in board.entries(1, 10).wait(timeout=10):
+    print(entry.rank, entry.user, entry.score)
+```
+
+`entries_around_user()`, `friend_entries()` and `user_entries(users)` download other ranges.
 
 ## The overlay, the app and the Steam client
 

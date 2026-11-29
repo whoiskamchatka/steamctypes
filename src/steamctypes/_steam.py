@@ -22,7 +22,9 @@ from steamctypes.errors import (
     VersionMismatchError,
 )
 from steamctypes.friends import Friends, User
+from steamctypes.leaderboards import Leaderboards
 from steamctypes.overlay import Overlay
+from steamctypes.stats import Stats
 from steamctypes.utils import Utils
 
 T = TypeVar("T", bound=ctypes.Structure)
@@ -106,6 +108,16 @@ class Steam:
     def friends(self) -> Friends:
         """The user's friends, their avatars and rich presence."""
         return self._area(Friends)
+
+    @property
+    def stats(self) -> Stats:
+        """The user's achievements and stats."""
+        return self._area(Stats)
+
+    @property
+    def leaderboards(self) -> Leaderboards:
+        """The app's leaderboards."""
+        return self._area(Leaderboards)
 
     @property
     def overlay(self) -> Overlay:

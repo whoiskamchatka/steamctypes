@@ -1,0 +1,101 @@
+"""steam.leaderboards against the fake library."""
+
+import ctypes
+from typing import TYPE_CHECKING
+
+from steamctypes import Steam, SteamID
+from steamctypes.constants import k_UGCHandleInvalid
+from steamctypes.enums import ELeaderboardDataRequest, ELeaderboardUploadScoreMethod
+from steamctypes.leaderboards import LeaderboardEntry, UploadedScore
+from steamctypes.structs import (
+    LeaderboardEntry_t,
+    LeaderboardFindResult_t,
+    LeaderboardScoresDownloaded_t,
+    LeaderboardScoreUploaded_t,
+)
+from tests.fake_steam import FakeSteamLibrary
+
+if TYPE_CHECKING:
+    from ctypes import _Pointer  # pyright: ignore[reportPrivateUsage]
+
+PREFIX = "SteamAPI_ISteamUserStats_"
+BOARD = 0xB0A2D
+FIRST_USER = 76561197960265729
+
+
+def test_upload_a_score_and_read_the_top_entries(steam: Steam, fake: FakeSteamLibrary) -> None:
+    def upload(
+        this: int,
+        board: int,
+        method: int,
+        score: int,
+        details: "_Pointer[ctypes.c_int32]",
+        count: int,
+    ) -> int:
+        keep_best = ELeaderboardUploadScoreMethod.k_ELeaderboardUploadScoreMethodKeepBest
+        assert (board, method, score) == (BOARD, keep_best, 990)
+        assert [details[i] for i in range(count)] == [3, 1]
+        return 501
+
+    def download(this: int, board: int, request: int, start: int, end: int) -> int:
+        global_ranks = ELeaderboardDataRequest.k_ELeaderboardDataRequestGlobal
+        assert (board, request, start, end) == (BOARD, global_ranks, 1, 2)
+        return 502
+
+    def entry(
+        this: int,
+        entries: int,
+        index: int,
+        out: "_Pointer[LeaderboardEntry_t]",
+        details: "_Pointer[ctypes.c_int32]",
+        capacity: int,
+    ) -> bool:
+        # Steam keeps the downloaded entries only while it delivers the download.
+        if entries != 77 or fake.payload is None:
+            return False
+        out.contents.m_steamIDUser.m_steamid = FIRST_USER + index
+        out.contents.m_nGlobalRank = index + 1
+        out.contents.m_nScore = 1000 - index
+        out.contents.m_cDetails = 1
+        out.contents.m_hUGC = k_UGCHandleInvalid
+        details[0], details[1] = 7, 8  # past the entry's one detail
+        return True
+
+    fake.define(PREFIX + "UploadLeaderboardScore", upload)
+    fake.define(PREFIX + "DownloadLeaderboardEntries", download)
+    fake.define(PREFIX + "GetDownloadedLeaderboardEntry", entry)
+
+    handle = fake.next_handle
+    found = steam.leaderboards.find("Feet Traveled")
+    fake.complete_call(
+        handle, LeaderboardFindResult_t(m_hSteamLeaderboard=BOARD, m_bLeaderboardFound=1)
+    )
+    board = found.wait(timeout=1)
+    assert board.name == "Feet Traveled"
+
+    uploaded = board.upload(990, [3, 1])
+    fake.complete_call(
+        501,
+        LeaderboardScoreUploaded_t(
+            m_bSuccess=1,
+            m_hSteamLeaderboard=BOARD,
+            m_nScore=990,
+            m_bScoreChanged=1,
+            m_nGlobalRankNew=2,
+            m_nGlobalRankPrevious=0,
+        ),
+    )
+    top = board.entries(1, 2)
+    fake.complete_call(
+        502,
+        LeaderboardScoresDownloaded_t(
+            m_hSteamLeaderboard=BOARD, m_hSteamLeaderboardEntries=77, m_cEntryCount=2
+        ),
+    )
+    steam.run_callbacks()
+
+    assert uploaded.result() == UploadedScore(990, changed=True, rank=2, previous_rank=0)
+    assert top.result() == [
+        LeaderboardEntry(SteamID(FIRST_USER), 1, 1000, (7,), ugc=None),
+        LeaderboardEntry(SteamID(FIRST_USER + 1), 2, 999, (7,), ugc=None),
+    ]
