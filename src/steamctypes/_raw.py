@@ -1,0 +1,104 @@
+"""Conversions between Python values and the flat API for the generated interface classes."""
+
+import ctypes
+import operator
+from collections.abc import Sequence, Sized
+from typing import Any, TypeVar
+
+from steamctypes._dispatch import CallResult, Dispatcher
+from steamctypes.types import SteamID
+
+T = TypeVar("T", bound=ctypes.Structure)
+Bytes = bytes | bytearray | memoryview
+
+
+class Interface:
+    """An interface object of the session. The generated subclasses add its methods."""
+
+    __slots__ = ("_dispatcher", "_this")
+
+    def __init__(self, dispatcher: Dispatcher, this: int) -> None:
+        self._dispatcher = dispatcher
+        self._this = this
+
+    def _call(self, function: str, *args: object) -> Any:
+        return self._dispatcher.native[function](self._this, *args)
+
+    def _call_async(self, function: str, struct: type[T], *args: object) -> CallResult[T]:
+        return self._dispatcher.async_call(function, struct, self._this, *args)
+
+
+def integer(value: int, bits: int, signed: bool, name: str) -> int:
+    # ctypes would silently keep the low bits and pass another number.
+    value = operator.index(value)
+    low, high = (-(1 << (bits - 1)), (1 << (bits - 1)) - 1) if signed else (0, (1 << bits) - 1)
+    if not low <= value <= high:
+        kind = "a signed" if signed else "an unsigned"
+        raise ValueError(f"{name} must be {kind} {bits}-bit integer, not {value}")
+    return value
+
+
+def steam_id(value: SteamID | int, name: str) -> int:
+    return int(value) if isinstance(value, SteamID) else integer(value, 64, False, name)
+
+
+def steam_ids(ids: Sequence[Any]) -> list[SteamID]:
+    """Steam IDs from CSteamID structs."""
+    return [SteamID(i.m_steamid) for i in ids]
+
+
+def string(value: str, name: str) -> bytes:
+    if not isinstance(value, str):  # pyright: ignore[reportUnnecessaryIsInstance]
+        raise TypeError(f"{name} must be a str, not {type(value).__name__}")
+    encoded = value.encode()
+    if b"\0" in encoded:
+        raise ValueError(f"{name} must not contain NUL characters")
+    return encoded
+
+
+def decode(value: bytes | None) -> str:
+    return "" if value is None else value.decode("utf-8", errors="replace")
+
+
+def length(name: str, *values: Sized) -> int:
+    """The common length of the sequences or buffers that name counts."""
+    lengths = {len(value) for value in values}
+    if len(lengths) > 1:
+        raise ValueError(f"the values counted by {name} differ in length")
+    return lengths.pop()
+
+
+def array(ctype: Any, values: Sequence[Any]) -> ctypes.Array[Any]:
+    return (ctype * len(values))(*values)
+
+
+def buffer(value: Bytes) -> ctypes.Array[ctypes.c_ubyte]:
+    data = bytes(value)
+    return (ctypes.c_ubyte * len(data)).from_buffer_copy(data)
+
+
+def out_array(ctype: Any, capacity: int) -> ctypes.Array[Any] | None:
+    """Room for capacity elements, or NULL for none: Steam then reports the size it needs."""
+    return (ctype * capacity)() if capacity else None
+
+
+def items(array: ctypes.Array[Any] | None, count: int | None = None) -> list[Any]:
+    """The elements written, all of them unless Steam reported a count."""
+    if array is None:
+        return []
+    return list(array[: len(array) if count is None else min(count, len(array))])
+
+
+def text(array: ctypes.Array[ctypes.c_char] | None) -> str:
+    return "" if array is None else decode(array.value)
+
+
+def data(array: ctypes.Array[ctypes.c_ubyte] | None, count: int | None = None) -> bytes:
+    if array is None:
+        return b""
+    return bytes(array)[: len(array) if count is None else min(count, len(array))]
+
+
+def contents(pointer: Any) -> Any:
+    """The struct a returned pointer points to, or None for NULL."""
+    return pointer.contents if pointer else None
