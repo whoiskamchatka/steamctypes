@@ -126,9 +126,10 @@ class Friends:
     def avatar(
         self, user: SteamID | int, size: Literal["small", "medium", "large"] = "large"
     ) -> Image | None:
-        """A user's avatar: 32, 64 or 184 pixels square.
+        """A user's avatar: 32, 64 or 184 pixels square, or None until Steam has it.
 
-        None if they have none, or while Steam fetches it; AvatarImageLoaded_t then follows.
+        While Steam fetches it, AvatarImageLoaded_t follows. When Steam knows nothing of the user
+        yet, nothing follows: call request_info() and wait for PersonaStateChange_t.
         """
         get = {
             "small": self._raw.GetSmallFriendAvatar,

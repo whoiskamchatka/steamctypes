@@ -84,8 +84,9 @@ class CallResult(Generic[T]):
     def map(self, fn: Callable[[T], U]) -> "CallResult[U]":
         """The same call with fn applied to its result.
 
-        fn runs as soon as the call completes, on the thread that delivers it, so it can still
-        read what Steam keeps only briefly. An exception from fn raises from result().
+        fn runs when the call completes, on the thread that delivers it, or right away if it
+        already has. If fn reads what Steam keeps only briefly, map the call as soon as it is
+        made. An exception from fn raises from result().
         """
         mapped: _Pending[U] = _Pending()
 
