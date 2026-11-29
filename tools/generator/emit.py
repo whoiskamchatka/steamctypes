@@ -784,7 +784,9 @@ def _interfaces_module(api: Api, constants: Mapping[str, int]) -> str:
         "    __slots__ = ()",
         "",
         *(f'    {name} = _raw.Accessor({name}, "{flat}")' for name, flat in accessors),
+        "",
     ]
+    lines += _exports([*(identifier(i.name) for i in supported), "UserInterfaces"])
     imports = ["import ctypes"] if "ctypes" in uses else []
     imports += ["from collections.abc import Sequence"] if "Sequence" in uses else []
     imports += ["", "from steamctypes import _raw"] if imports else ["from steamctypes import _raw"]

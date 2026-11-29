@@ -8056,3 +8056,37 @@ class UserInterfaces(_raw.Interfaces):
     ISteamNetworkingUtils = _raw.Accessor(
         ISteamNetworkingUtils, "SteamAPI_SteamNetworkingUtils_SteamAPI_v004"
     )
+
+
+__all__ = [
+    "ISteamApps",
+    "ISteamClient",
+    "ISteamController",
+    "ISteamFriends",
+    "ISteamGameServer",
+    "ISteamGameServerStats",
+    "ISteamHTMLSurface",
+    "ISteamHTTP",
+    "ISteamInput",
+    "ISteamInventory",
+    "ISteamMatchmaking",
+    "ISteamMatchmakingServers",
+    "ISteamMusic",
+    "ISteamNetworking",
+    "ISteamNetworkingFakeUDPPort",
+    "ISteamNetworkingMessages",
+    "ISteamNetworkingSockets",
+    "ISteamNetworkingUtils",
+    "ISteamParentalSettings",
+    "ISteamParties",
+    "ISteamRemotePlay",
+    "ISteamRemoteStorage",
+    "ISteamScreenshots",
+    "ISteamTimeline",
+    "ISteamUGC",
+    "ISteamUser",
+    "ISteamUserStats",
+    "ISteamUtils",
+    "ISteamVideo",
+    "UserInterfaces",
+]
