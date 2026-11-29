@@ -261,6 +261,9 @@ def test_unclear_pointers_need_an_override() -> None:
     ]
     with pytest.raises(OverrideError, match=r"pBGRA\): followed by nPitch, which is not named"):
         _roles(pitched)
+    # out_string means Steam writes a pointer to its own string, which needs a char **.
+    with pytest.raises(OverrideError, match=r"out_string on a parameter that is not a char \*\*"):
+        _roles([{"paramname": "pchName", "paramtype": "char *", "out_string": ""}])
     # A call handle written through a pointer is only usable with the struct it delivers.
     handles = [{"paramname": "pCall", "paramtype": "SteamAPICall_t *"}]
     with pytest.raises(OverrideError, match=r"Steam writes a SteamAPICall_t through it"):

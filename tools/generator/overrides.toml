@@ -299,6 +299,7 @@ fields = [
 pAuthBlob = { role = "out_buffer", count = "return" }
 
 [params.SteamAPI_ISteamUser_GetAvailableVoice]
+pcbCompressed = "out"
 pcbUncompressed_Deprecated = "out"
 
 [params.SteamAPI_ISteamUser_GetVoice]
@@ -519,6 +520,7 @@ pLanePriorities = { role = "array", size = "nNumLanes" }
 pLaneWeights = { role = "array", size = "nNumLanes" }
 
 [params.SteamAPI_ISteamNetworkingSockets_GetGameCoordinatorServerLogin]
+pLoginInfo = "out"
 pBlob = { role = "out_buffer", size = "pcbSignedBlob" }
 
 [params.SteamAPI_ISteamNetworkingSockets_GetCertificateRequest]
