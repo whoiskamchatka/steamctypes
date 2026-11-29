@@ -142,18 +142,35 @@ class Dispatcher:
 
     def async_call(self, function: str, struct: type[T], *args: object) -> CallResult[T]:
         """Make a flat API call that returns a SteamAPICall_t and track its result in struct."""
+        return self._track(struct, lambda: (None, self.native[function](*args)))[1]
+
+    def async_call_into(
+        self, function: str, struct: type[T], handle: ctypes.c_ulonglong, *args: object
+    ) -> tuple[Any, CallResult[T]]:
+        """Make a flat API call that writes a SteamAPICall_t into handle; return its result too."""
+
+        def call() -> tuple[Any, int]:
+            return self.native[function](*args), handle.value
+
+        return self._track(struct, call)
+
+    def _track(
+        self, struct: type[T], call: Callable[[], tuple[Any, int]]
+    ) -> tuple[Any, CallResult[T]]:
         callback_id_of(struct)
+        # The call and the registration share the frame lock, so no frame can take the
+        # completion before the handle is registered.
         with self._frame_lock():
             if self._closed:
                 raise SteamError("Steam has been shut down")
-            handle = self.native[function](*args)
+            result, handle = call()
             pending = _Pending(struct)
             if handle == k_uAPICallInvalid:
                 invalid = ESteamAPICallFailure.k_ESteamAPICallFailureInvalidHandle
                 pending.finish(None, CallResultError(invalid))
             else:
                 self._pending[handle] = pending
-        return CallResult(pending, self)
+        return result, CallResult(pending, self)
 
     def in_handler(self) -> bool:
         return self._runner == threading.get_ident()

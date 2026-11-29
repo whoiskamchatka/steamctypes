@@ -449,7 +449,7 @@ class _MethodWriter:
         # Each parameter's local is its name after an underscore, so the result takes another
         # name when a parameter is called result, as in GetLocalPingLocation.
         self.result = "_returned" if "result" in names else "_result"
-        _check_unique([*(f"_{n}" for n in names), self.result], f"locals of {self.where}")
+        _check_unique([*(f"_{n}" for n in names), self.result, "_call"], f"locals of {self.where}")
         self.signature: list[str] = []
         self.prepare: list[str] = []
         self.args: list[str] = []
@@ -592,8 +592,13 @@ class _MethodWriter:
                 target = self.target(param)
                 self.prepare.append(f"{local} = {self.refs.expression(target)}()")
                 self.args.append(local)
-                scalar = self.scalar(target)
-                self.outputs.append((self.read(local, scalar), scalar.annotation))
+                if param.call_result is not None:
+                    self.uses.add("CallResult")
+                    struct = f"structs.{identifier(param.call_result)}"
+                    self.outputs.append(("_call", f"CallResult[{struct}]"))
+                else:
+                    scalar = self.scalar(target)
+                    self.outputs.append((self.read(local, scalar), scalar.annotation))
             case Role.OUT_STRING:
                 self.uses.add("ctypes")
                 capacity = self.capacity(param)
@@ -716,6 +721,12 @@ class _MethodWriter:
             body = [f'return self._call_async("{function.flat_name}", {struct}{args})']
         else:
             call = f'self._call("{function.flat_name}"{args})'
+            into = next((p for p in function.params if p.call_result is not None), None)
+            if into is not None:
+                # The call and the registration of its handle happen under one lock.
+                struct = f"structs.{identifier(into.call_result or '')}"
+                handle = f"_{identifier(into.name)}"
+                call = f'self._call_async_into("{function.flat_name}", {struct}, {handle}{args})'
             returned = self.returned()
             values = ([returned] if returned else []) + self.outputs
             if not values:
@@ -727,7 +738,11 @@ class _MethodWriter:
                     else (f"tuple[{', '.join(a for _, a in values)}]")
                 )
                 expressions = ", ".join(e for e, _ in values)
-                body = [f"{self.result} = {call}" if returned else call, f"return {expressions}"]
+                if into is not None:
+                    first = f"{self.result if returned else '_'}, _call = {call}"
+                else:
+                    first = f"{self.result} = {call}" if returned else call
+                body = [first, f"return {expressions}"]
         signature = ", ".join(["self", *self.signature])
         return [
             f"    def {self.name}({signature}) -> {annotation}:",

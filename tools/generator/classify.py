@@ -37,12 +37,18 @@ _OPAQUE_KINDS = frozenset({NamedKind.INTERFACE, NamedKind.OPAQUE})
 # The rules take a size from the next parameter only when it is named as a count, such as cubData,
 # cchName or cMaxEntries. CreateMouseCursor's nPitch follows its buffer but counts bytes per row.
 _COUNT = re.compile(r"(cb|cub|cch|c)[A-Z]")
+# Keys of a [params] entry besides role and size. count: the integer output, or "return", that
+# says how much of an output Steam wrote. result: for a SteamAPICall_t written through a pointer,
+# the struct its call result delivers.
+_EXTRAS = frozenset({"count", "result"})
+_CALL_HANDLE = "SteamAPICall_t"
 
 
 class _Classifier:
     def __init__(self, api: Api, overrides: Mapping[str, Any]) -> None:
         self.typedefs = {t.name: t.type for t in api.typedefs}
         self.constants = {c.qualified_name for c in api.constants} | {m.name for m in api.macros}
+        self.callbacks = {s.name for s in api.callbacks}
         self.overrides = overrides
         self.problems: list[str] = []
 
@@ -135,39 +141,41 @@ class _Classifier:
 
     def override(
         self, value: object, rule: Decision | str, params: Sequence[Param], index: int, where: str
-    ) -> tuple[Decision, str | None]:
-        """The decision of an override and the count it names, if any."""
+    ) -> tuple[Decision, dict[str, str]]:
+        """The decision of an override, and its keys besides the role and size."""
         if isinstance(value, str):
             spec: dict[str, Any] = {"role": value}
         elif isinstance(value, dict):
             spec = cast(dict[str, Any], value)
         else:
             self.problems.append(f"{where}: expected a role or a table")
-            return (Role.RAW, None), None
-        if unknown := spec.keys() - {"role", "size", "count"}:
+            return (Role.RAW, None), {}
+        if unknown := spec.keys() - {"role", "size", *_EXTRAS}:
             self.problems.append(f"{where}: unknown keys {', '.join(sorted(unknown))}")
-        count = spec.get("count")
-        if count is not None and not isinstance(count, str):
-            self.problems.append(f"{where}: count must name a parameter or be 'return'")
-            count = None
+        extras: dict[str, str] = {}
+        for key in sorted(_EXTRAS & spec.keys()):
+            if isinstance(spec[key], str):
+                extras[key] = spec[key]
+            else:
+                self.problems.append(f"{where}: {key} must be a string")
         if "role" not in spec:
-            # Only a count: the role stays what the rules give.
-            if count is None or "size" in spec:
-                self.problems.append(f"{where}: give a role, or only a count")
+            # Only extras: the role stays what the rules give.
+            if not extras or "size" in spec:
+                self.problems.append(f"{where}: give a role, or only {', '.join(sorted(_EXTRAS))}")
             elif isinstance(rule, str):
                 self.problems.append(f"{where}: {rule}; give the role as well")
             else:
-                return rule, count
-            return (Role.RAW, None), None
+                return rule, extras
+            return (Role.RAW, None), {}
         try:
             role = Role(spec["role"])
         except ValueError:
             self.problems.append(f"{where}: role must be one of {', '.join(r.value for r in Role)}")
-            return (Role.RAW, None), None
+            return (Role.RAW, None), {}
         if role not in _SIZED:
             if "size" in spec:
                 self.problems.append(f"{where}: a {role.value} parameter has no size")
-            return (role, None), count
+            return (role, None), extras
         size = spec.get("size")
         if size is None:
             following = params[index + 1] if index + 1 < len(params) else None
@@ -178,7 +186,40 @@ class _Classifier:
         if size is not None and not isinstance(size, str):
             self.problems.append(f"{where}: size must name a parameter or constant")
             size = None
-        return (role, size), count
+        return (role, size), extras
+
+    def call_results(
+        self,
+        function: Function,
+        decided: Mapping[str, Decision],
+        results: Mapping[str, str],
+        unclear: dict[str, str],
+    ) -> None:
+        """A SteamAPICall_t must always come with the struct its call result delivers."""
+        here = function.flat_name
+        returns = function.returns
+        if isinstance(returns, Named) and returns.name == _CALL_HANDLE and not function.call_result:
+            self.problems.append(f"{here}: returns a {_CALL_HANDLE} without a callresult")
+        for param in function.params:
+            handle = isinstance(param.type, Pointer) and param.type.target == Named(
+                _CALL_HANDLE, NamedKind.TYPEDEF
+            )
+            out = decided.get(param.name, (None, None))[0] is Role.OUT
+            result = results.get(param.name)
+            if result is None:
+                if handle and out:
+                    unclear[param.name] = (
+                        f"Steam writes a {_CALL_HANDLE} through it; give the struct it delivers "
+                        "as result"
+                    )
+            elif not handle or not out:
+                self.problems.append(
+                    f"{here}({param.name}): only an out {_CALL_HANDLE} has a result"
+                )
+            elif result not in self.callbacks:
+                self.problems.append(f"{here}({param.name}): {result} is not a callback struct")
+            elif function.call_result or len(results) > 1:
+                self.problems.append(f"{here}: more than one call result")
 
     def method(self, function: Function) -> Function:
         where = f"params.{function.flat_name}"
@@ -188,18 +229,17 @@ class _Classifier:
         self.problems += [f"{where}.{name}: no such parameter" for name in fixes.keys() - by_name]
 
         decided: dict[str, Decision] = {}
-        counts: dict[str, str] = {}
+        extras: dict[str, dict[str, str]] = {}
         unclear: dict[str, str] = {}
         for index, param in enumerate(params):
             rule = self.by_rule(params, index)
             if param.name in fixes:
                 here = f"{where}.{param.name}"
-                fix, count = self.override(fixes[param.name], rule, params, index, here)
-                if fix == rule and count is None:
+                fix, extra = self.override(fixes[param.name], rule, params, index, here)
+                if fix == rule and not extra:
                     self.problems.append(f"{here}: the rules already decide that")
                 decided[param.name] = fix
-                if count is not None:
-                    counts[param.name] = count
+                extras[param.name] = extra
             elif isinstance(rule, str):
                 unclear[param.name] = rule
             else:
@@ -233,6 +273,9 @@ class _Classifier:
                 self.problems.append(f"{function.flat_name}({size}): a size cannot have a role")
             decided[size] = size_role, None
             unclear.pop(size, None)
+        counts = {name: e["count"] for name, e in extras.items() if "count" in e}
+        results = {name: e["result"] for name, e in extras.items() if "result" in e}
+        self.call_results(function, decided, results, unclear)
         for name, count in counts.items():
             here = f"{function.flat_name}({name})"
             counter = by_name.get(count)
@@ -248,7 +291,7 @@ class _Classifier:
             ):
                 self.problems.append(f"{here}: the count {count} is not an integer output")
         self.problems += [
-            f"{function.flat_name}({name}): {reason}; give it a role in [params]"
+            f"{function.flat_name}({name}): {reason}; describe it in [params]"
             for name, reason in unclear.items()
         ]
         if unclear:
@@ -257,7 +300,11 @@ class _Classifier:
             function,
             params=tuple(
                 replace(
-                    p, role=decided[p.name][0], size=decided[p.name][1], count=counts.get(p.name)
+                    p,
+                    role=decided[p.name][0],
+                    size=decided[p.name][1],
+                    count=counts.get(p.name),
+                    call_result=results.get(p.name),
                 )
                 for p in params
             ),
