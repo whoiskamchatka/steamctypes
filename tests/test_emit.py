@@ -1,3 +1,4 @@
+import contextlib
 import ctypes
 import importlib
 import os
@@ -182,7 +183,9 @@ def test_interface_methods_convert_arguments_and_outputs(
         "SteamAPI_ISteamWidgets_GetLabel": get_label,
         "SteamAPI_ISteamWidgets_Sum": total,
     }
-    widgets = interfaces.ISteamWidgets(SimpleNamespace(native=native, closed=False), 7)
+    widgets = interfaces.ISteamWidgets(
+        SimpleNamespace(native=native, calling=contextlib.nullcontext), 7
+    )
 
     found, widget = widgets.Inspect("cog")
     assert (found, widget.a) == (True, 3)
