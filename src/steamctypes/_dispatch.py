@@ -18,7 +18,9 @@ from steamctypes._generated.structs import CallbackMsg_t, SteamAPICallCompleted_
 from steamctypes._native import Native
 from steamctypes.errors import CallResultError, SteamError, SteamWarning
 
-T = TypeVar("T", bound=ctypes.Structure)
+S = TypeVar("S", bound=ctypes.Structure)
+T = TypeVar("T")
+U = TypeVar("U")
 Handler = Callable[[Any], object]
 DoneCallback = Callable[[], object]
 
@@ -42,17 +44,16 @@ def callback_id_of(struct: type[ctypes.Structure]) -> int:
 
 
 class _Pending(Generic[T]):
-    """The state a CallResult shares with the dispatcher that completes it."""
+    """The state a CallResult shares with what completes it."""
 
-    def __init__(self, struct: type[T]) -> None:
-        self.struct = struct
+    def __init__(self) -> None:
         self.lock = threading.Lock()
         self.finished = threading.Event()
         self.value: T | None = None
-        self.error: SteamError | None = None
+        self.error: Exception | None = None
         self.callbacks: list[DoneCallback] = []
 
-    def finish(self, value: T | None, error: SteamError | None) -> list[DoneCallback]:
+    def finish(self, value: T | None, error: Exception | None) -> list[DoneCallback]:
         """Record the outcome, then mark it done; return the done callbacks to run."""
         with self.lock:
             self.value, self.error = value, error
@@ -72,14 +73,32 @@ class CallResult(Generic[T]):
         return self._pending.finished.is_set()
 
     def result(self) -> T:
-        """The result struct. Raises if the call failed or has not completed yet."""
+        """The result. Raises if the call failed or has not completed yet."""
         pending = self._pending
         if not pending.finished.is_set():
             raise SteamError("the call has not completed yet")
         if pending.error is not None:
             raise pending.error
-        assert pending.value is not None
-        return pending.value
+        return cast(T, pending.value)
+
+    def map(self, fn: Callable[[T], U]) -> "CallResult[U]":
+        """The same call with fn applied to its result.
+
+        fn runs as soon as the call completes, on the thread that delivers it, so it can still
+        read what Steam keeps only briefly. An exception from fn raises from result().
+        """
+        mapped: _Pending[U] = _Pending()
+
+        def convert(call: CallResult[T]) -> None:
+            try:
+                value, error = fn(call.result()), None
+            except Exception as failure:
+                value, error = None, failure
+            for callback in mapped.finish(value, error):
+                callback()
+
+        self.add_done_callback(convert)
+        return CallResult(mapped, self._dispatcher)
 
     def add_done_callback(self, fn: "Callable[[CallResult[T]], object]") -> None:
         """Call fn(self) when the call completes, or now if it already has."""
@@ -113,7 +132,8 @@ class Dispatcher:
         self.native = native
         self._pipe = pipe
         self._subscribers: dict[type[ctypes.Structure], list[Handler]] = {}
-        self._pending: dict[int, _Pending[Any]] = {}
+        # Each pending call by its handle, with the struct its result arrives in.
+        self._pending: dict[int, tuple[type[ctypes.Structure], _Pending[Any]]] = {}
         self._warned_ids: set[int] = set()
         self._warned_results: set[type[ctypes.Structure]] = set()
         # Held while a frame drains the queue and while a call registers its handle, so no frame
@@ -140,13 +160,13 @@ class Dispatcher:
             raise ValueError(f"{handler!r} is not subscribed to {struct.__name__}")
         handlers.remove(handler)
 
-    def async_call(self, function: str, struct: type[T], *args: object) -> CallResult[T]:
+    def async_call(self, function: str, struct: type[S], *args: object) -> CallResult[S]:
         """Make a flat API call that returns a SteamAPICall_t and track its result in struct."""
         return self._track(struct, lambda: (None, self.native[function](*args)))[1]
 
     def async_call_into(
-        self, function: str, struct: type[T], handle: ctypes.c_ulonglong, *args: object
-    ) -> tuple[Any, CallResult[T]]:
+        self, function: str, struct: type[S], handle: ctypes.c_ulonglong, *args: object
+    ) -> tuple[Any, CallResult[S]]:
         """Make a flat API call that writes a SteamAPICall_t into handle; return its result too."""
 
         def call() -> tuple[Any, int]:
@@ -155,8 +175,8 @@ class Dispatcher:
         return self._track(struct, call)
 
     def _track(
-        self, struct: type[T], call: Callable[[], tuple[Any, int]]
-    ) -> tuple[Any, CallResult[T]]:
+        self, struct: type[S], call: Callable[[], tuple[Any, int]]
+    ) -> tuple[Any, CallResult[S]]:
         callback_id_of(struct)
         # The call and the registration share the frame lock, so no frame can take the
         # completion before the handle is registered.
@@ -164,12 +184,12 @@ class Dispatcher:
             if self._closed:
                 raise SteamError("Steam has been shut down")
             result, handle = call()
-            pending = _Pending(struct)
+            pending: _Pending[S] = _Pending()
             if handle == k_uAPICallInvalid:
                 invalid = ESteamAPICallFailure.k_ESteamAPICallFailureInvalidHandle
                 pending.finish(None, CallResultError(invalid))
             else:
-                self._pending[handle] = pending
+                self._pending[handle] = struct, pending
         return result, CallResult(pending, self)
 
     def in_handler(self) -> bool:
@@ -224,7 +244,7 @@ class Dispatcher:
             self._subscribers.clear()
             return [
                 callback
-                for call in pending.values()
+                for _, call in pending.values()
                 for callback in call.finish(
                     None, SteamError("Steam was shut down before the call completed")
                 )
@@ -295,16 +315,19 @@ class Dispatcher:
             return False, []
         data = struct.from_buffer_copy(ctypes.string_at(message.m_pubParam, size))
         deliveries: list[DoneCallback] = [functools.partial(h, data) for h in handlers]
-        pending = self._pending.pop(data.m_hAsyncCall, None) if completes_call else None
-        if pending is not None:
-            deliveries += self._complete(cast(SteamAPICallCompleted_t, data), pending)
-        return bool(handlers) or pending is not None, deliveries
+        call = self._pending.pop(data.m_hAsyncCall, None) if completes_call else None
+        if call is not None:
+            deliveries += self._complete(cast(SteamAPICallCompleted_t, data), *call)
+        return bool(handlers) or call is not None, deliveries
 
     def _complete(
-        self, completed: SteamAPICallCompleted_t, pending: _Pending[Any]
+        self,
+        completed: SteamAPICallCompleted_t,
+        struct: type[ctypes.Structure],
+        pending: _Pending[Any],
     ) -> list[DoneCallback]:
         """Fetch the result of a completed call and settle it; return its done callbacks."""
-        handle, struct = completed.m_hAsyncCall, pending.struct
+        handle = completed.m_hAsyncCall
         expected = (callback_id_of(struct), ctypes.sizeof(struct))
         if (completed.m_iCallback, completed.m_cubParam) != expected:
             message = (
