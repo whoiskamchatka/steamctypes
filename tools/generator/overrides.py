@@ -40,6 +40,7 @@ SECTIONS = frozenset(
         "globals",
         "macros",
         "pack",
+        "params",
         "types",
         "unions",
         "annotations",

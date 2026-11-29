@@ -25,6 +25,7 @@ from tools.generator.model import (
     Param,
     Pointer,
     Primitive,
+    Role,
     Struct,
     Typedef,
 )
@@ -97,9 +98,11 @@ def test_fixture_parses_into_ir() -> None:
                 "pchName",
                 Pointer(Primitive("char")),
                 (Annotation(AnnotationKind.OUT_STRING_COUNT, "cchName"),),
+                Role.OUT_STRING,
+                "cchName",
             ),
-            Param("cchName", Primitive("int")),
-            Param("eColor", Named("EWidgetColor", NamedKind.ENUM)),
+            Param("cchName", Primitive("int"), role=Role.CAPACITY),
+            Param("eColor", Named("EWidgetColor", NamedKind.ENUM), role=Role.VALUE),
         ),
         returns=Named("SteamAPICall_t", NamedKind.TYPEDEF),
         call_result="WidgetsCounted_t",
@@ -186,3 +189,66 @@ def test_constant_evaluator() -> None:
 def test_override_for_missing_name_fails() -> None:
     with pytest.raises(OverrideError, match=r"no enum EGizmoFlags in steam_api\.json"):
         build_api(FIXTURE, {"flag_enums": ["EGizmoFlags"]})
+
+
+def _roles(
+    params: list[dict[str, str]], fixes: dict[str, Any] | None = None
+) -> dict[str, tuple[Role | None, str | None]]:
+    """The roles of a method of ISteamWidgets with these parameters."""
+    data = copy.deepcopy(FIXTURE)
+    method = {
+        "methodname": "Use",
+        "methodname_flat": "SteamAPI_ISteamWidgets_Use",
+        "params": params,
+        "returntype": "bool",
+    }
+    data["interfaces"][0]["methods"].append(method)
+    overrides: dict[str, Any] = {"not_init_interfaces": ["ISteamWidgets"]}
+    if fixes is not None:
+        overrides["params"] = {"SteamAPI_ISteamWidgets_Use": fixes}
+    use = build_api(data, overrides).interfaces[0].methods[1]
+    return {p.name: (p.role, p.size) for p in use.params}
+
+
+def test_rules_classify_clear_pointers() -> None:
+    params = [
+        {"paramname": "pchName", "paramtype": "const char *"},
+        {"paramname": "counted", "paramtype": "const WidgetsCounted_t &"},
+        {"paramname": "pchOut", "paramtype": "char *"},
+        {"paramname": "cchOut", "paramtype": "int"},
+        {"paramname": "pData", "paramtype": "const void *"},
+        {"paramname": "cbData", "paramtype": "uint32"},
+        {"paramname": "pIds", "paramtype": "uint32 *", "out_array_count": "punIds"},
+        {"paramname": "punIds", "paramtype": "uint32 *"},
+        {"paramname": "peColor", "paramtype": "EWidgetColor *"},
+        {"paramname": "pOther", "paramtype": "ISteamWidgets *"},
+    ]
+    assert _roles(params) == {
+        "pchName": (Role.STRING, None),
+        "counted": (Role.STRUCT, None),
+        "pchOut": (Role.OUT_STRING, "cchOut"),
+        "cchOut": (Role.CAPACITY, None),
+        "pData": (Role.BUFFER, "cbData"),
+        "cbData": (Role.SIZE, None),
+        "pIds": (Role.OUT_ARRAY, "punIds"),
+        "punIds": (Role.IN_OUT_SIZE, None),
+        "peColor": (Role.OUT, None),
+        "pOther": (Role.RAW, None),
+    }
+
+
+def test_unclear_pointers_need_an_override() -> None:
+    params = [
+        {"paramname": "pvData", "paramtype": "void *"},
+        {"paramname": "cbData", "paramtype": "int"},
+        {"paramname": "pnCount", "paramtype": "uint32 *"},
+    ]
+    with pytest.raises(
+        OverrideError, match=r"Use\(pvData\): a buffer the method may read or write"
+    ):
+        _roles(params)
+    roles = _roles(params, {"pvData": "out_buffer"})
+    assert roles["pvData"] == (Role.OUT_BUFFER, "cbData")
+    assert roles["cbData"] == (Role.CAPACITY, None)
+    with pytest.raises(OverrideError, match=r"pnCount: the rules already decide that"):
+        _roles(params, {"pvData": "out_buffer", "pnCount": "out"})
