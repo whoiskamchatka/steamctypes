@@ -73,9 +73,26 @@ API = Api(
                     "SteamAPI_ISteamWidgets_Sum",
                     (
                         Param("pValues", Pointer(UINT32, const=True), (), Role.ARRAY, "cValues"),
-                        Param("cValues", UINT32, role=Role.SIZE),
+                        Param("cValues", UINT8, role=Role.SIZE),
                     ),
                     UINT64,
+                ),
+                # An output whose capacity counts bytes, not elements.
+                Function(
+                    "History",
+                    "SteamAPI_ISteamWidgets_History",
+                    (
+                        Param(
+                            "pData",
+                            Pointer(UINT64),
+                            role=Role.OUT_ARRAY,
+                            size="cubData",
+                            count="return",
+                            bytes_size=True,
+                        ),
+                        Param("cubData", UINT32, role=Role.CAPACITY),
+                    ),
+                    Primitive("int"),
                 ),
                 # A parameter named like the local the result goes into.
                 Function(
@@ -189,6 +206,11 @@ def test_interface_methods_convert_arguments_and_outputs(
     def total(this: int, values: ctypes.Array[ctypes.c_uint32], count: int) -> int:
         return sum(values[:count])
 
+    def history(this: int, data: ctypes.Array[ctypes.c_uint64], size: int) -> int:
+        assert len(data) == size // 8
+        data[:3] = [7, 8, 9]
+        return 3
+
     def locate(this: int, result: Any) -> float:
         result.a = 9
         return 2.5
@@ -197,6 +219,7 @@ def test_interface_methods_convert_arguments_and_outputs(
         "SteamAPI_ISteamWidgets_Inspect": inspect,
         "SteamAPI_ISteamWidgets_GetLabel": get_label,
         "SteamAPI_ISteamWidgets_Sum": total,
+        "SteamAPI_ISteamWidgets_History": history,
         "SteamAPI_ISteamWidgets_Locate": locate,
     }
     widgets = interfaces.ISteamWidgets(
@@ -211,13 +234,9 @@ def test_interface_methods_convert_arguments_and_outputs(
     with pytest.raises(ValueError, match="pValues must be an unsigned 32-bit integer"):
         widgets.Sum([2**32])
 
-    class Huge(list[int]):
-        """As long as a 4 GiB buffer, without the memory."""
-
-        def __len__(self) -> int:
-            return 2**32
-
-    with pytest.raises(ValueError, match="cValues must be an unsigned 32-bit integer"):
-        widgets.Sum(Huge())
+    # The count is a uint8 here, as a 4 GiB buffer would be for a uint32 count.
+    with pytest.raises(ValueError, match="cValues must be an unsigned 8-bit integer"):
+        widgets.Sum(list(range(256)))
+    assert widgets.History(32) == (3, [7, 8, 9])
     distance, widget = widgets.Locate()
     assert (distance, widget.a) == (2.5, 9)

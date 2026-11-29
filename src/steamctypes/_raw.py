@@ -117,9 +117,8 @@ def decode(value: bytes | None) -> str:
 
 
 def length(name: str, *values: Sized) -> int:
-    """The common length of the sequences or buffers that name counts."""
-    # A memoryview counts items, which may be wider than the bytes buffer() copies.
-    lengths = {v.nbytes if isinstance(v, memoryview) else len(v) for v in values}
+    """The common length of the converted arrays or buffers that name counts."""
+    lengths = {len(value) for value in values}
     if len(lengths) > 1:
         raise ValueError(f"the values counted by {name} differ in length")
     return lengths.pop()

@@ -392,10 +392,10 @@ prgUsers = "array"
 pDetails = "out_array"
 
 [params.SteamAPI_ISteamUserStats_GetGlobalStatHistoryInt64]
-pData = { role = "out_array", count = "return" }
+pData = { role = "out_array", count = "return", unit = "bytes" }
 
 [params.SteamAPI_ISteamUserStats_GetGlobalStatHistoryDouble]
-pData = { role = "out_array", count = "return" }
+pData = { role = "out_array", count = "return", unit = "bytes" }
 
 [params.SteamAPI_ISteamApps_GetInstalledDepots]
 pvecDepots = { role = "out_array", count = "return" }

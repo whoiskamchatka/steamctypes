@@ -121,6 +121,7 @@ class Param:
     count: str | None = None
     # For a SteamAPICall_t written through the pointer: the struct its call result delivers.
     call_result: str | None = None
+    bytes_size: bool = False  # for an out_array: its size counts bytes, not elements
 
 
 @dataclass(frozen=True)

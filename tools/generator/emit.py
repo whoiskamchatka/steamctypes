@@ -526,14 +526,6 @@ class _MethodWriter:
     def size(self, param: Param) -> None:
         name = identifier(param.name)
         local = f"_{name}"
-        if param.role is Role.SIZE:
-            counted = [identifier(p.name) for p in self.function.params if p.size == param.name]
-            length = f'_raw.length("{param.name}", {", ".join(counted)})'
-            # A buffer over 2 or 4 GiB would otherwise reach Steam with a truncated size.
-            self.prepare.append(
-                f"{local} = {self.checked(length, self.scalar(param.type), param.name)}"
-            )
-            return
         if param.role is Role.CAPACITY:
             value = self.checked(name, self.scalar(param.type), param.name)
             self.prepare.append(f"{local} = {value}")
@@ -541,6 +533,14 @@ class _MethodWriter:
             target = self.target(param)
             value = self.checked(name, self.scalar(target), param.name)
             self.prepare.append(f"{local} = {self.refs.expression(target)}({value})")
+
+    def counted_size(self, param: Param) -> None:
+        """The local for a size, from the ctypes arrays it counts once they are converted."""
+        counted = [f"_{identifier(p.name)}" for p in self.function.params if p.size == param.name]
+        length = f'_raw.length("{param.name}", {", ".join(counted)})'
+        # A buffer over 2 or 4 GiB would otherwise reach Steam with a truncated size.
+        checked = self.checked(length, self.scalar(param.type), param.name)
+        self.prepare.append(f"_{identifier(param.name)} = {checked}")
 
     def param(self, param: Param) -> None:
         name = identifier(param.name)
@@ -609,7 +609,11 @@ class _MethodWriter:
                 target = self.target(param)
                 scalar = self.scalar(target)
                 ctype = self.refs.expression(target)
-                self.prepare.append(f"{local} = _raw.out_array({ctype}, {self.capacity(param)})")
+                capacity = self.capacity(param)
+                if param.bytes_size:
+                    self.uses.add("ctypes")
+                    capacity = f"{capacity} // ctypes.sizeof({ctype})"
+                self.prepare.append(f"{local} = _raw.out_array({ctype}, {capacity})")
                 self.args.append(local)
                 elements = f"_raw.items({local}{self.count(param)})"
                 if scalar.steam_id:
@@ -707,10 +711,13 @@ class _MethodWriter:
             names = ", ".join(misplaced)
             self.prepare.append(f'_raw.check_struct_passing("{function.flat_name}", "{names}")')
         for param in function.params:
-            if param.role in _SIZE_ROLES:
+            if param.role in (Role.CAPACITY, Role.IN_OUT_SIZE):
                 self.size(param)
         for param in function.params:
             self.param(param)
+        for param in function.params:
+            if param.role is Role.SIZE:
+                self.counted_size(param)
         args = "".join(f", {arg}" for arg in self.args)
         if function.call_result is not None:
             if self.outputs:

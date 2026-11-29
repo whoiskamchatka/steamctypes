@@ -39,8 +39,8 @@ _OPAQUE_KINDS = frozenset({NamedKind.INTERFACE, NamedKind.OPAQUE})
 _COUNT = re.compile(r"(cb|cub|cch|c)[A-Z]")
 # Keys of a [params] entry besides role and size. count: the integer output, or "return", that
 # says how much of an output Steam wrote. result: for a SteamAPICall_t written through a pointer,
-# the struct its call result delivers.
-_EXTRAS = frozenset({"count", "result"})
+# the struct its call result delivers. unit: "bytes" when the size of an out_array counts bytes.
+_EXTRAS = frozenset({"count", "result", "unit"})
 _CALL_HANDLE = "SteamAPICall_t"
 
 
@@ -275,6 +275,10 @@ class _Classifier:
             unclear.pop(size, None)
         counts = {name: e["count"] for name, e in extras.items() if "count" in e}
         results = {name: e["result"] for name, e in extras.items() if "result" in e}
+        units = {name: e["unit"] for name, e in extras.items() if "unit" in e}
+        for name, unit in units.items():
+            if unit != "bytes" or decided[name][0] is not Role.OUT_ARRAY:
+                self.problems.append(f"{function.flat_name}({name}): only an out_array has a unit")
         self.call_results(function, decided, results, unclear)
         for name, count in counts.items():
             here = f"{function.flat_name}({name})"
@@ -305,6 +309,7 @@ class _Classifier:
                     size=decided[p.name][1],
                     count=counts.get(p.name),
                     call_result=results.get(p.name),
+                    bytes_size=p.name in units,
                 )
                 for p in params
             ),
