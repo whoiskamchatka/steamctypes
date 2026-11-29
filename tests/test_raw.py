@@ -1,0 +1,116 @@
+"""steam.raw against the fake library, with one real method for each parameter pattern."""
+
+import ctypes
+from typing import TYPE_CHECKING
+
+import pytest
+
+from steamctypes import CallResult, Steam, SteamError, SteamID
+from steamctypes._generated.functions import ACCESSORS
+from steamctypes._generated.structs import CSteamID, SteamItemDetails_t
+from tests.fake_steam import FakeSteamLibrary
+
+if TYPE_CHECKING:
+    from ctypes import _Pointer  # pyright: ignore[reportPrivateUsage]
+
+
+def accessor(interface: str) -> str:
+    return ACCESSORS[interface]["user"]
+
+
+def test_interfaces_come_from_their_accessors_once(steam: Steam, fake: FakeSteamLibrary) -> None:
+    name = ctypes.create_string_buffer("Gabé".encode())
+
+    def persona_name(this: int) -> int:
+        return ctypes.addressof(name)
+
+    fake.define(accessor("ISteamFriends"), lambda: 0xF00D)
+    fake.define("SteamAPI_ISteamFriends_GetPersonaName", persona_name)
+    fake.define(accessor("ISteamApps"), lambda: 0)
+
+    friends = steam.raw.ISteamFriends
+    assert friends.GetPersonaName() == "Gabé"
+    assert steam.raw.ISteamFriends.GetPersonaName() == "Gabé"
+    assert fake.calls.count(accessor("ISteamFriends")) == 1
+    with pytest.raises(SteamError, match="returned NULL"):
+        _ = steam.raw.ISteamApps
+
+    steam.shutdown()
+    with pytest.raises(SteamError, match="shut down"):
+        friends.GetPersonaName()
+    with pytest.raises(SteamError, match="shut down"):
+        _ = steam.raw
+
+
+def test_outputs_come_back_as_python_values(steam: Steam, fake: FakeSteamLibrary) -> None:
+    capacities: list[int] = []
+
+    def achievement(
+        this: int,
+        name: int,
+        achieved: "_Pointer[ctypes.c_bool]",
+        unlocked: "_Pointer[ctypes.c_uint32]",
+    ) -> bool:
+        achieved.contents.value = ctypes.string_at(name) == b"ACH_WIN"
+        unlocked.contents.value = 1_700_000_000
+        return True
+
+    def data_folder(this: int, buffer: int, size: int) -> bool:
+        folder = b"C:\\Steam\0"
+        if size < len(folder):
+            return False
+        ctypes.memmove(buffer, folder, len(folder))
+        return True
+
+    def result_items(
+        this: int,
+        result: int,
+        items: "_Pointer[SteamItemDetails_t]",
+        count: "_Pointer[ctypes.c_uint32]",
+    ) -> bool:
+        capacities.append(count.contents.value)
+        for i in range(2):
+            items[i].m_itemId = 10 + i
+        count.contents.value = 2
+        return True
+
+    for interface in ("ISteamUserStats", "ISteamUser", "ISteamInventory"):
+        fake.define(accessor(interface), lambda: 0xF00D)
+    fake.define("SteamAPI_ISteamUserStats_GetAchievementAndUnlockTime", achievement)
+    fake.define("SteamAPI_ISteamUser_GetUserDataFolder", data_folder)
+    fake.define("SteamAPI_ISteamInventory_GetResultItems", result_items)
+
+    raw = steam.raw
+    assert raw.ISteamUserStats.GetAchievementAndUnlockTime("ACH_WIN") == (True, True, 1_700_000_000)
+    assert raw.ISteamUser.GetUserDataFolder(260) == (True, "C:\\Steam")
+    found, items, count = raw.ISteamInventory.GetResultItems(3, 5)
+    assert (found, [item.m_itemId for item in items], count, capacities) == (True, [10, 11], 2, [5])
+
+
+def test_inputs_are_converted_and_checked(steam: Steam, fake: FakeSteamLibrary) -> None:
+    packets: list[tuple[int, bytes]] = []
+    clans: list[list[int]] = []
+
+    def send(this: int, remote: int, data: int, size: int, kind: int, channel: int) -> bool:
+        packets.append((remote, ctypes.string_at(data, size)))
+        return True
+
+    def download_counts(this: int, ids: "_Pointer[CSteamID]", count: int) -> int:
+        clans.append([ids[i].m_steamid for i in range(count)])
+        return 42
+
+    for interface in ("ISteamNetworking", "ISteamFriends"):
+        fake.define(accessor(interface), lambda: 0xF00D)
+    fake.define("SteamAPI_ISteamNetworking_SendP2PPacket", send)
+    fake.define("SteamAPI_ISteamFriends_DownloadClanActivityCounts", download_counts)
+
+    networking = steam.raw.ISteamNetworking
+    assert networking.SendP2PPacket(SteamID(76561197960287930), b"hi", 0, 1)
+    # ctypes would silently pass the low 64 bits.
+    with pytest.raises(ValueError, match="steamIDRemote must be an unsigned 64-bit integer"):
+        networking.SendP2PPacket(2**64, b"hi", 0, 1)
+    assert packets == [(76561197960287930, b"hi")]
+
+    call = steam.raw.ISteamFriends.DownloadClanActivityCounts([SteamID(5), 6])
+    assert isinstance(call, CallResult)
+    assert clans == [[5, 6]]

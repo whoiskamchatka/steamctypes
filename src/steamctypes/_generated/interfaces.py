@@ -7919,3 +7919,44 @@ class ISteamNetworkingFakeUDPPort(_raw.Interface):
 
     def ScheduleCleanup(self, remoteAddress: structs.SteamNetworkingIPAddr) -> None:
         self._call("SteamAPI_ISteamNetworkingFakeUDPPort_ScheduleCleanup", remoteAddress)
+
+
+# The interfaces a user session reaches through their accessors.
+class UserInterfaces(_raw.Interfaces):
+    __slots__ = ()
+
+    ISteamUser = _raw.Accessor(ISteamUser, "SteamAPI_SteamUser_v023")
+    ISteamFriends = _raw.Accessor(ISteamFriends, "SteamAPI_SteamFriends_v018")
+    ISteamUtils = _raw.Accessor(ISteamUtils, "SteamAPI_SteamUtils_v011")
+    ISteamMatchmaking = _raw.Accessor(ISteamMatchmaking, "SteamAPI_SteamMatchmaking_v009")
+    ISteamMatchmakingServers = _raw.Accessor(
+        ISteamMatchmakingServers, "SteamAPI_SteamMatchmakingServers_v003"
+    )
+    ISteamParties = _raw.Accessor(ISteamParties, "SteamAPI_SteamParties_v002")
+    ISteamRemoteStorage = _raw.Accessor(ISteamRemoteStorage, "SteamAPI_SteamRemoteStorage_v016")
+    ISteamUserStats = _raw.Accessor(ISteamUserStats, "SteamAPI_SteamUserStats_v013")
+    ISteamApps = _raw.Accessor(ISteamApps, "SteamAPI_SteamApps_v009")
+    ISteamNetworking = _raw.Accessor(ISteamNetworking, "SteamAPI_SteamNetworking_v006")
+    ISteamScreenshots = _raw.Accessor(ISteamScreenshots, "SteamAPI_SteamScreenshots_v003")
+    ISteamMusic = _raw.Accessor(ISteamMusic, "SteamAPI_SteamMusic_v001")
+    ISteamHTTP = _raw.Accessor(ISteamHTTP, "SteamAPI_SteamHTTP_v003")
+    ISteamInput = _raw.Accessor(ISteamInput, "SteamAPI_SteamInput_v007")
+    ISteamController = _raw.Accessor(ISteamController, "SteamAPI_SteamController_v008")
+    ISteamUGC = _raw.Accessor(ISteamUGC, "SteamAPI_SteamUGC_v021")
+    ISteamHTMLSurface = _raw.Accessor(ISteamHTMLSurface, "SteamAPI_SteamHTMLSurface_v005")
+    ISteamInventory = _raw.Accessor(ISteamInventory, "SteamAPI_SteamInventory_v003")
+    ISteamTimeline = _raw.Accessor(ISteamTimeline, "SteamAPI_SteamTimeline_v004")
+    ISteamVideo = _raw.Accessor(ISteamVideo, "SteamAPI_SteamVideo_v007")
+    ISteamParentalSettings = _raw.Accessor(
+        ISteamParentalSettings, "SteamAPI_SteamParentalSettings_v001"
+    )
+    ISteamRemotePlay = _raw.Accessor(ISteamRemotePlay, "SteamAPI_SteamRemotePlay_v004")
+    ISteamNetworkingMessages = _raw.Accessor(
+        ISteamNetworkingMessages, "SteamAPI_SteamNetworkingMessages_SteamAPI_v002"
+    )
+    ISteamNetworkingSockets = _raw.Accessor(
+        ISteamNetworkingSockets, "SteamAPI_SteamNetworkingSockets_SteamAPI_v013"
+    )
+    ISteamNetworkingUtils = _raw.Accessor(
+        ISteamNetworkingUtils, "SteamAPI_SteamNetworkingUtils_SteamAPI_v004"
+    )

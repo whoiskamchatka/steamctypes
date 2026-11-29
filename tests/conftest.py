@@ -1,9 +1,10 @@
 import atexit
 import os
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 
 import pytest
 
+from steamctypes import Steam
 from steamctypes._native import Native
 from tests.fake_steam import FakeSteamLibrary
 
@@ -29,3 +30,10 @@ def fake(monkeypatch: pytest.MonkeyPatch, exit_hooks: list[Callable[[], None]]) 
     monkeypatch.setattr("steamctypes._steam._active", None)
     monkeypatch.setattr("steamctypes._steam._initialized", False)
     return library
+
+
+@pytest.fixture
+def steam(fake: FakeSteamLibrary) -> Iterator[Steam]:
+    session = Steam()
+    yield session
+    session.shutdown()
