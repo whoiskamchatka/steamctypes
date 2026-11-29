@@ -88,11 +88,35 @@ class Annotation:
     call: SizeCall | None = None
 
 
+class Role(enum.Enum):
+    """What a parameter of an interface method carries, which decides its Python form."""
+
+    VALUE = "value"  # a number, bool, enum, handle or struct, passed by value
+    STRING = "string"  # const char *: text the method reads
+    STRUCT = "struct"  # a struct the method reads, passed by pointer or reference
+    OUT = "out"  # a value the method writes through a pointer or reference
+    ARRAY = "array"  # elements the method reads; `size` counts them
+    BUFFER = "buffer"  # bytes the method reads; `size` counts them
+    OUT_STRING = "out_string"  # text the method writes; `size` is the capacity in bytes
+    OUT_ARRAY = "out_array"  # elements the method writes; `size` is the capacity
+    OUT_BUFFER = "out_buffer"  # bytes the method writes; `size` is the capacity
+    SIZE = "size"  # how many elements or bytes an array or buffer holds
+    CAPACITY = "capacity"  # how many elements or bytes the caller lets the method write
+    IN_OUT_SIZE = "in_out_size"  # a pointer to a capacity the method replaces with a length
+    RAW = "raw"  # a pointer passed through untouched: user data, callbacks, pointer arrays
+
+
+INPUT_ROLES = frozenset({Role.ARRAY, Role.BUFFER})
+OUTPUT_ROLES = frozenset({Role.OUT_STRING, Role.OUT_ARRAY, Role.OUT_BUFFER})
+
+
 @dataclass(frozen=True)
 class Param:
     name: str
     type: CType  # as passed to the flat function
     annotations: tuple[Annotation, ...] = ()
+    role: Role | None = None  # None until classified; only interface methods are
+    size: str | None = None  # for a sized role: the parameter or constant giving the size
 
 
 @dataclass(frozen=True)

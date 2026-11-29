@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any
 
 from tools.generator import constants
+from tools.generator.classify import classify_params
 from tools.generator.ctype import INTEGER_TYPES, TypeResolver
 from tools.generator.model import (
     Api,
@@ -36,7 +37,7 @@ def load_api(sdk_path: Path) -> Api:
 def build_api(data: Mapping[str, Any], overrides: Mapping[str, Any]) -> Api:
     api = _resolve_types(apply_overrides(parse_api(data), overrides))
     _check_references(api)
-    return _evaluate_constants(api)
+    return classify_params(_evaluate_constants(api), overrides.get("params", {}))
 
 
 def _resolve_types(api: Api) -> Api:

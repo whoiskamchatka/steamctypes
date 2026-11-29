@@ -290,3 +290,247 @@ fields = [
     { name = "m_pubParam", type = "uint8 *" },
     { name = "m_cubParam", type = "int" },
 ]
+
+# Roles of interface method parameters the rules in classify.py cannot decide, or decide wrongly
+# because the headers declare an input without const. A plain string is the role; a sized role
+# then takes its size from the next parameter. A table names the size explicitly.
+[params.SteamAPI_ISteamUser_InitiateGameConnection_DEPRECATED]
+pAuthBlob = "out_buffer"
+
+[params.SteamAPI_ISteamUser_GetAvailableVoice]
+pcbUncompressed_Deprecated = "out"
+
+[params.SteamAPI_ISteamUser_GetVoice]
+pDestBuffer = "out_buffer"
+pUncompressedDestBuffer_Deprecated = "out_buffer"
+nUncompressBytesWritten_Deprecated = "out"
+
+[params.SteamAPI_ISteamUser_DecompressVoice]
+pDestBuffer = "out_buffer"
+nBytesWritten = "out"
+
+[params.SteamAPI_ISteamUser_GetAuthSessionTicket]
+pTicket = "out_buffer"
+
+[params.SteamAPI_ISteamUser_RequestEncryptedAppTicket]
+pDataToInclude = "buffer"
+
+[params.SteamAPI_ISteamUser_GetEncryptedAppTicket]
+pTicket = "out_buffer"
+
+[params.SteamAPI_ISteamFriends_DownloadClanActivityCounts]
+psteamIDClans = "array"
+
+[params.SteamAPI_ISteamFriends_GetClanChatMessage]
+prgchText = "out_buffer"
+
+[params.SteamAPI_ISteamFriends_GetFriendMessage]
+pvData = "out_buffer"
+
+[params.SteamAPI_ISteamUtils_GetImageRGBA]
+pubDest = "out_buffer"
+
+[params.SteamAPI_ISteamUtils_GetAPICallResult]
+pCallback = "out_buffer"
+
+[params.SteamAPI_ISteamMatchmaking_GetLobbyChatEntry]
+pvData = "out_buffer"
+
+# Arrays of pointers to filters.
+[params.SteamAPI_ISteamMatchmakingServers_RequestInternetServerList]
+ppchFilters = "raw"
+
+[params.SteamAPI_ISteamMatchmakingServers_RequestFriendsServerList]
+ppchFilters = "raw"
+
+[params.SteamAPI_ISteamMatchmakingServers_RequestFavoritesServerList]
+ppchFilters = "raw"
+
+[params.SteamAPI_ISteamMatchmakingServers_RequestHistoryServerList]
+ppchFilters = "raw"
+
+[params.SteamAPI_ISteamMatchmakingServers_RequestSpectatorServerList]
+ppchFilters = "raw"
+
+[params.SteamAPI_ISteamParties_GetAvailableBeaconLocations]
+pLocationList = "out_array"
+
+[params.SteamAPI_ISteamParties_CreateBeacon]
+pBeaconLocation = "struct"
+
+[params.SteamAPI_ISteamRemoteStorage_FileRead]
+pvData = "out_buffer"
+
+[params.SteamAPI_ISteamRemoteStorage_FileReadAsyncComplete]
+pvBuffer = "out_buffer"
+
+[params.SteamAPI_ISteamRemoteStorage_UGCRead]
+pvData = "out_buffer"
+
+[params.SteamAPI_ISteamRemoteStorage_PublishWorkshopFile]
+pTags = "struct"
+
+[params.SteamAPI_ISteamRemoteStorage_UpdatePublishedFileTags]
+pTags = "struct"
+
+[params.SteamAPI_ISteamRemoteStorage_EnumerateUserSharedWorkshopFiles]
+pRequiredTags = "struct"
+pExcludedTags = "struct"
+
+[params.SteamAPI_ISteamRemoteStorage_PublishVideo]
+pTags = "struct"
+
+[params.SteamAPI_ISteamRemoteStorage_EnumeratePublishedWorkshopFiles]
+pTags = "struct"
+pUserTags = "struct"
+
+[params.SteamAPI_ISteamUserStats_DownloadLeaderboardEntriesForUsers]
+prgUsers = "array"
+
+[params.SteamAPI_ISteamUserStats_GetDownloadedLeaderboardEntry]
+pDetails = "out_array"
+
+[params.SteamAPI_ISteamUserStats_GetGlobalStatHistoryInt64]
+pData = "out_array"
+
+[params.SteamAPI_ISteamUserStats_GetGlobalStatHistoryDouble]
+pData = "out_array"
+
+[params.SteamAPI_ISteamApps_GetInstalledDepots]
+pvecDepots = "out_array"
+
+[params.SteamAPI_ISteamNetworking_IsP2PPacketAvailable]
+pcubMsgSize = "out"
+
+[params.SteamAPI_ISteamNetworking_ReadP2PPacket]
+pubDest = "out_buffer"
+psteamIDRemote = "out"
+
+[params.SteamAPI_ISteamNetworking_SendDataOnSocket]
+pubData = "buffer"
+
+[params.SteamAPI_ISteamNetworking_RetrieveDataFromSocket]
+pubDest = "out_buffer"
+
+[params.SteamAPI_ISteamNetworking_RetrieveData]
+pubDest = "out_buffer"
+
+[params.SteamAPI_ISteamScreenshots_WriteScreenshot]
+pubRGB = "buffer"
+
+[params.SteamAPI_ISteamHTTP_GetHTTPResponseHeaderValue]
+pHeaderValueBuffer = "out_buffer"
+
+[params.SteamAPI_ISteamHTTP_GetHTTPResponseBodyData]
+pBodyDataBuffer = "out_buffer"
+
+[params.SteamAPI_ISteamHTTP_GetHTTPStreamingResponseBodyData]
+pBodyDataBuffer = "out_buffer"
+
+[params.SteamAPI_ISteamHTTP_SetHTTPRequestRawPostBody]
+pubBody = "buffer"
+
+[params.SteamAPI_ISteamUGC_CreateQueryUGCDetailsRequest]
+pvecPublishedFileID = "array"
+
+[params.SteamAPI_ISteamUGC_GetQueryUGCChildren]
+pvecPublishedFileID = "out_array"
+
+[params.SteamAPI_ISteamUGC_GetQueryUGCContentDescriptors]
+pvecDescriptors = "out_array"
+
+[params.SteamAPI_ISteamUGC_GetSubscribedItems]
+pvecPublishedFileID = "out_array"
+
+[params.SteamAPI_ISteamUGC_StartPlaytimeTracking]
+pvecPublishedFileID = "array"
+
+[params.SteamAPI_ISteamUGC_StopPlaytimeTracking]
+pvecPublishedFileID = "array"
+
+[params.SteamAPI_ISteamUGC_GetUserContentDescriptorPreferences]
+pvecDescriptors = "out_array"
+
+[params.SteamAPI_ISteamUGC_SetItemsDisabledLocally]
+pvecPublishedFileIDs = "array"
+
+[params.SteamAPI_ISteamUGC_SetSubscriptionsLoadOrder]
+pvecPublishedFileIDs = "array"
+
+[params.SteamAPI_ISteamUGC_GetDownloadedItems]
+pvecPublishedFileIDs = "out_array"
+
+[params.SteamAPI_ISteamInventory_AddPromoItem]
+pResultHandle = "out"
+
+[params.SteamAPI_ISteamInventory_ConsumeItem]
+pResultHandle = "out"
+
+[params.SteamAPI_ISteamInventory_TransferItemQuantity]
+pResultHandle = "out"
+
+[params.SteamAPI_ISteamInventory_TriggerItemDrop]
+pResultHandle = "out"
+
+[params.SteamAPI_ISteamInventory_TradeItems]
+pResultHandle = "out"
+
+[params.SteamAPI_ISteamVideo_GetOPFStringForApp]
+pchBuffer = { role = "out_string", size = "pnBufferSize" }
+
+[params.SteamAPI_ISteamRemotePlay_GetInput]
+pInput = "out_array"
+
+# Option arrays come after their count.
+[params.SteamAPI_ISteamNetworkingSockets_CreateListenSocketIP]
+pOptions = { role = "array", size = "nOptions" }
+
+[params.SteamAPI_ISteamNetworkingSockets_ConnectByIPAddress]
+pOptions = { role = "array", size = "nOptions" }
+
+[params.SteamAPI_ISteamNetworkingSockets_CreateListenSocketP2P]
+pOptions = { role = "array", size = "nOptions" }
+
+[params.SteamAPI_ISteamNetworkingSockets_ConnectP2P]
+pOptions = { role = "array", size = "nOptions" }
+
+[params.SteamAPI_ISteamNetworkingSockets_ConnectToHostedDedicatedServer]
+pOptions = { role = "array", size = "nOptions" }
+
+[params.SteamAPI_ISteamNetworkingSockets_CreateHostedDedicatedServerListenSocket]
+pOptions = { role = "array", size = "nOptions" }
+
+[params.SteamAPI_ISteamNetworkingSockets_ConnectP2PCustomSignaling]
+pOptions = { role = "array", size = "nOptions" }
+
+[params.SteamAPI_ISteamNetworkingSockets_CreateListenSocketP2PFakeIP]
+pOptions = { role = "array", size = "nOptions" }
+
+[params.SteamAPI_ISteamNetworkingSockets_SendMessages]
+pOutMessageNumberOrResult = { role = "out_array", size = "nMessages" }
+
+[params.SteamAPI_ISteamNetworkingSockets_GetConnectionRealTimeStatus]
+pStatus = "out"
+pLanes = { role = "out_array", size = "nLanes" }
+
+[params.SteamAPI_ISteamNetworkingSockets_ConfigureConnectionLanes]
+pLanePriorities = { role = "array", size = "nNumLanes" }
+pLaneWeights = { role = "array", size = "nNumLanes" }
+
+[params.SteamAPI_ISteamNetworkingSockets_GetGameCoordinatorServerLogin]
+pBlob = { role = "out_buffer", size = "pcbSignedBlob" }
+
+[params.SteamAPI_ISteamNetworkingSockets_GetCertificateRequest]
+pBlob = { role = "out_buffer", size = "pcbBlob" }
+
+[params.SteamAPI_ISteamNetworkingUtils_GetPOPList]
+list = "out_array"
+
+[params.SteamAPI_ISteamNetworkingUtils_GetConfigValue]
+pResult = { role = "out_buffer", size = "cbResult" }
+
+[params.SteamAPI_ISteamGameServer_GetAuthSessionTicket]
+pTicket = "out_buffer"
+
+[params.SteamAPI_ISteamGameServer_GetNextOutgoingPacket]
+pOut = "out_buffer"

@@ -1,0 +1,236 @@
+"""Decide the role of every parameter of the interface methods.
+
+steam_api.json annotates only some pointer parameters. Rules cover the patterns whose meaning is
+clear from the C type and the parameter after it; the rest need an entry in the [params] section
+of overrides.toml, so a new SDK cannot slip an unclear pointer through with a guessed role.
+"""
+
+from collections.abc import Mapping, Sequence
+from dataclasses import replace
+from typing import Any, cast
+
+from tools.generator.ctype import INTEGER_TYPES
+from tools.generator.model import (
+    INPUT_ROLES,
+    OUTPUT_ROLES,
+    AnnotationKind,
+    Api,
+    CType,
+    Function,
+    FunctionPointer,
+    Named,
+    NamedKind,
+    Param,
+    Pointer,
+    Primitive,
+    Role,
+)
+from tools.generator.overrides import OverrideError
+
+# A role and the parameter or constant that sizes it.
+Decision = tuple[Role, str | None]
+
+_SIZED = INPUT_ROLES | OUTPUT_ROLES
+_BYTES = frozenset({Primitive("void"), Primitive("unsigned char")})
+_OPAQUE_KINDS = frozenset({NamedKind.INTERFACE, NamedKind.OPAQUE})
+
+
+class _Classifier:
+    def __init__(self, api: Api, overrides: Mapping[str, Any]) -> None:
+        self.typedefs = {t.name: t.type for t in api.typedefs}
+        self.constants = {c.qualified_name for c in api.constants} | {m.name for m in api.macros}
+        self.overrides = overrides
+        self.problems: list[str] = []
+
+    def resolve(self, ctype: CType) -> CType:
+        while isinstance(ctype, Named) and ctype.kind is NamedKind.TYPEDEF:
+            ctype = self.typedefs[ctype.name]
+        return ctype
+
+    def is_integer(self, ctype: CType) -> bool:
+        resolved = self.resolve(ctype)
+        return (
+            isinstance(resolved, Primitive)
+            and resolved.name in INTEGER_TYPES
+            and resolved.name != "char"
+        )
+
+    def is_integer_pointer(self, ctype: CType) -> bool:
+        return isinstance(ctype, Pointer) and not ctype.const and self.is_integer(ctype.target)
+
+    def by_annotation(self, param: Param) -> Decision | str:
+        kinds = {a.kind: a for a in param.annotations}
+        # GetItemsWithPrices marks its outputs with array_count too; the out_ annotation decides.
+        for kind, role in (
+            (AnnotationKind.OUT_ARRAY_COUNT, Role.OUT_ARRAY),
+            (AnnotationKind.OUT_ARRAY_CALL, Role.OUT_ARRAY),
+            (AnnotationKind.OUT_STRING_COUNT, Role.OUT_STRING),
+            (AnnotationKind.OUT_BUFFER_COUNT, Role.OUT_BUFFER),
+            (AnnotationKind.BUFFER_COUNT, Role.BUFFER),
+        ):
+            if kind in kinds:
+                return role, kinds[kind].size
+        if AnnotationKind.OUT_STRUCT in kinds or AnnotationKind.OUT_STRING in kinds:
+            return Role.OUT, None
+        ctype = param.type
+        if (
+            isinstance(ctype, Pointer)
+            and ctype.const
+            and not isinstance(self.resolve(ctype.target), Pointer)
+        ):
+            return Role.ARRAY, kinds[AnnotationKind.ARRAY_COUNT].size
+        return "array_count on a pointer the method may write through"
+
+    def by_rule(self, params: Sequence[Param], index: int) -> Decision | str:
+        """The role the rules give the parameter, or why they cannot decide."""
+        param = params[index]
+        if param.annotations:
+            return self.by_annotation(param)
+        following = params[index + 1] if index + 1 < len(params) else None
+        size = following.name if following and self.is_integer(following.type) else None
+
+        ctype = param.type
+        if isinstance(self.resolve(ctype), FunctionPointer):
+            return Role.RAW, None
+        # Typedefs of pointers are handles, such as HServerListRequest.
+        if not isinstance(ctype, Pointer):
+            return Role.VALUE, None
+        target = self.resolve(ctype.target)
+        if isinstance(target, Pointer | FunctionPointer) or (
+            isinstance(target, Named) and target.kind in _OPAQUE_KINDS
+        ):
+            return Role.RAW, None
+        is_struct = isinstance(target, Named) and target.kind is NamedKind.STRUCT
+        if ctype.reference:
+            if not ctype.const:
+                return Role.OUT, None
+            return (Role.STRUCT, None) if is_struct else "a const reference to a non-struct"
+        if ctype.const:
+            if target == Primitive("char"):
+                return Role.STRING, None
+            if target in _BYTES:
+                return (Role.BUFFER, size) if size else (Role.RAW, None)
+            if is_struct:
+                return Role.STRUCT, None
+            return (Role.ARRAY, size) if size else "a const pointer without a count after it"
+        if target == Primitive("char"):
+            return (Role.OUT_STRING, size) if size else "a char buffer without a capacity after it"
+        if target == Primitive("void"):
+            return "a buffer the method may read or write" if size else (Role.RAW, None)
+        if size:
+            return f"an output followed by {size}, which may be its capacity"
+        return Role.OUT, None
+
+    def override(self, value: object, params: Sequence[Param], index: int, where: str) -> Decision:
+        if isinstance(value, str):
+            spec: dict[str, Any] = {"role": value}
+        elif isinstance(value, dict):
+            spec = cast(dict[str, Any], value)
+        else:
+            self.problems.append(f"{where}: expected a role or a table")
+            return Role.RAW, None
+        if unknown := spec.keys() - {"role", "size"}:
+            self.problems.append(f"{where}: unknown keys {', '.join(sorted(unknown))}")
+        try:
+            role = Role(spec.get("role"))
+        except ValueError:
+            self.problems.append(f"{where}: role must be one of {', '.join(r.value for r in Role)}")
+            return Role.RAW, None
+        if role not in _SIZED:
+            if "size" in spec:
+                self.problems.append(f"{where}: a {role.value} parameter has no size")
+            return role, None
+        size = spec.get("size")
+        if size is None:
+            following = params[index + 1] if index + 1 < len(params) else None
+            if following is None or not self.is_integer(following.type):
+                self.problems.append(f"{where}: no integer parameter follows; give the size")
+            else:
+                size = following.name
+        if size is not None and not isinstance(size, str):
+            self.problems.append(f"{where}: size must name a parameter or constant")
+            size = None
+        return role, size
+
+    def method(self, function: Function) -> Function:
+        where = f"params.{function.flat_name}"
+        fixes = cast(dict[str, object], self.overrides.get(function.flat_name, {}))
+        params = function.params
+        by_name = {p.name: p for p in params}
+        self.problems += [f"{where}.{name}: no such parameter" for name in fixes.keys() - by_name]
+
+        decided: dict[str, Decision] = {}
+        unclear: dict[str, str] = {}
+        for index, param in enumerate(params):
+            rule = self.by_rule(params, index)
+            if param.name in fixes:
+                fix = self.override(fixes[param.name], params, index, f"{where}.{param.name}")
+                if fix == rule:
+                    self.problems.append(f"{where}.{param.name}: the rules already decide that")
+                decided[param.name] = fix
+            elif isinstance(rule, str):
+                unclear[param.name] = rule
+            else:
+                decided[param.name] = rule
+
+        sizes: dict[str, Role] = {}
+        for name, (role, size) in decided.items():
+            if role not in _SIZED:
+                continue
+            here = f"{function.flat_name}({name})"
+            sized = by_name.get(size or "")
+            if size in self.constants:
+                if role is not Role.OUT_ARRAY:
+                    self.problems.append(f"{here}: only an out_array can have a constant size")
+                continue
+            if size is None or sized is None or size == name:
+                self.problems.append(f"{here}: the size {size!r} is not another parameter")
+                continue
+            if self.is_integer(sized.type):
+                size_role = Role.SIZE if role in INPUT_ROLES else Role.CAPACITY
+            elif role in OUTPUT_ROLES and self.is_integer_pointer(sized.type):
+                size_role = Role.IN_OUT_SIZE
+            else:
+                self.problems.append(f"{here}: the size {size} is not an integer")
+                continue
+            if sizes.setdefault(size, size_role) is not size_role:
+                self.problems.append(f"{here}: {size} sizes both inputs and outputs")
+        for size, size_role in sizes.items():
+            current = decided.get(size, (None, None))[0]
+            if size in fixes or current not in (None, Role.VALUE, Role.OUT):
+                self.problems.append(f"{function.flat_name}({size}): a size cannot have a role")
+            decided[size] = size_role, None
+            unclear.pop(size, None)
+        self.problems += [
+            f"{function.flat_name}({name}): {reason}; give it a role in [params]"
+            for name, reason in unclear.items()
+        ]
+        if unclear:
+            return function
+        return replace(
+            function,
+            params=tuple(
+                replace(p, role=decided[p.name][0], size=decided[p.name][1]) for p in params
+            ),
+        )
+
+
+def classify_params(api: Api, overrides: Mapping[str, Any]) -> Api:
+    """The API with a role on every parameter of the supported interfaces' methods."""
+    classifier = _Classifier(api, overrides)
+    known = {m.flat_name for i in api.interfaces if not i.unsupported for m in i.methods}
+    classifier.problems += [
+        f"params.{name}: no method of a supported interface" for name in overrides.keys() - known
+    ]
+    interfaces = tuple(
+        interface
+        if interface.unsupported
+        else replace(interface, methods=tuple(map(classifier.method, interface.methods)))
+        for interface in api.interfaces
+    )
+    if classifier.problems:
+        raise OverrideError(
+            f"{len(classifier.problems)} parameters cannot be classified:\n  "
+            + "\n  ".join(classifier.problems)
+        )
+    return replace(api, interfaces=interfaces)
