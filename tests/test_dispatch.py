@@ -15,21 +15,19 @@ from steamctypes._generated.structs import (
     PersonaStateChange_t,
     SteamAPICallCompleted_t,
 )
-from steamctypes._steam import async_call
 from tests.fake_steam import FakeSteamLibrary
 
 PERSONA = PersonaStateChange_t.k_iCallback
 UNKNOWN_ID = 1_040_044  # Steam sends ids like this one that are not in steam_api.json
-FIND = "SteamAPI_ISteamUserStats_FindLeaderboard"
 
 
 def persona_change(steam_id: int) -> bytes:
     return bytes(PersonaStateChange_t(m_ulSteamID=steam_id, m_nChangeFlags=1))
 
 
-def find(fake: FakeSteamLibrary) -> tuple[int, CallResult[LeaderboardFindResult_t]]:
+def find(steam: Steam, fake: FakeSteamLibrary) -> tuple[int, CallResult[LeaderboardFindResult_t]]:
     handle = fake.next_handle
-    return handle, async_call(FIND, LeaderboardFindResult_t, None, b"Feet Traveled")
+    return handle, steam.raw.ISteamUserStats.FindLeaderboard("Feet Traveled")
 
 
 def test_callbacks_reach_subscribers_before_the_free(steam: Steam, fake: FakeSteamLibrary) -> None:
@@ -84,14 +82,14 @@ def test_raising_handler_does_not_stop_the_frame(steam: Steam, fake: FakeSteamLi
 
 
 def test_call_results(steam: Steam, fake: FakeSteamLibrary) -> None:
-    handle, found = find(fake)
+    handle, found = find(steam, fake)
     done: list[CallResult[LeaderboardFindResult_t]] = []
     found.add_done_callback(done.append)
     fake.complete_call(
         handle, LeaderboardFindResult_t(m_hSteamLeaderboard=5, m_bLeaderboardFound=1)
     )
     network_failure = ESteamAPICallFailure.k_ESteamAPICallFailureNetworkFailure
-    handle, failing = find(fake)
+    handle, failing = find(steam, fake)
     fake.complete_call(handle, LeaderboardFindResult_t(), failed=True, reason=network_failure)
 
     assert steam.run_callbacks() == 2
@@ -104,7 +102,7 @@ def test_call_results(steam: Steam, fake: FakeSteamLibrary) -> None:
     assert (restored.reason, str(restored)) == (network_failure, str(failure.value))
     handle, fake.next_handle = fake.next_handle, 0  # k_uAPICallInvalid
     with pytest.raises(CallResultError):
-        find(fake)[1].result()
+        find(steam, fake)[1].result()
     fake.next_handle = handle
 
     # The call completes while still inside the native call, and another thread is already
@@ -118,13 +116,13 @@ def test_call_results(steam: Steam, fake: FakeSteamLibrary) -> None:
         time.sleep(0.05)
 
     fake.during_call = complete_during_call
-    _, quick = find(fake)
+    _, quick = find(steam, fake)
     fake.during_call = None
     pump.join()
     assert pumped == [1]
     assert quick.result().m_hSteamLeaderboard == 7
 
-    handle, slow = find(fake)
+    handle, slow = find(steam, fake)
     fake.complete_call(handle, LeaderboardFindResult_t(m_hSteamLeaderboard=8), frames=3)
     frames = fake.frames
     assert slow.wait(timeout=5).m_hSteamLeaderboard == 8
@@ -132,7 +130,7 @@ def test_call_results(steam: Steam, fake: FakeSteamLibrary) -> None:
 
     mismatched: list[CallResult[LeaderboardFindResult_t]] = []
     for _ in range(2):
-        handle, call = find(fake)
+        handle, call = find(steam, fake)
         mismatched.append(call)
         completed = SteamAPICallCompleted_t(
             m_hAsyncCall=handle,
@@ -152,7 +150,7 @@ def test_call_results(steam: Steam, fake: FakeSteamLibrary) -> None:
 def test_mismatched_call_result_settles_when_its_warning_raises(
     steam: Steam, fake: FakeSteamLibrary
 ) -> None:
-    handle, call = find(fake)
+    handle, call = find(steam, fake)
     completed = SteamAPICallCompleted_t(
         m_hAsyncCall=handle,
         m_iCallback=LeaderboardFindResult_t.k_iCallback,
@@ -177,7 +175,7 @@ def test_wait_while_another_thread_dispatches(steam: Steam, fake: FakeSteamLibra
         while not stop.is_set():
             steam.run_callbacks()
 
-    handle, slow = find(fake)
+    handle, slow = find(steam, fake)
     fake.complete_call(handle, LeaderboardFindResult_t(m_hSteamLeaderboard=9), frames=5)
     thread = threading.Thread(target=pump)
     thread.start()
@@ -189,7 +187,7 @@ def test_wait_while_another_thread_dispatches(steam: Steam, fake: FakeSteamLibra
 
 
 def test_shutdown_settles_pending_calls(steam: Steam, fake: FakeSteamLibrary) -> None:
-    _, pending = find(fake)
+    _, pending = find(steam, fake)
     with pytest.raises(SteamError, match="not completed"):
         pending.result()
     settled: list[str] = []
