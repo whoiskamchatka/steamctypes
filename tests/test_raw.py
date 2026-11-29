@@ -10,7 +10,7 @@ import pytest
 from steamctypes import CallResult, Steam, SteamError, SteamID
 from steamctypes._generated.functions import ACCESSORS
 from steamctypes._generated.interfaces import UserInterfaces
-from steamctypes.structs import CSteamID, SteamItemDetails_t
+from steamctypes.structs import CSteamID, SteamItemDetails_t, SteamPartyBeaconLocation_t
 from tests.fake_steam import FakeSteamLibrary
 
 if TYPE_CHECKING:
@@ -165,3 +165,23 @@ def test_shutdown_waits_for_calls_on_other_threads(steam: Steam, fake: FakeSteam
     caller.join()
     stopper.join()
     assert names == ["Gabe"] and "SteamAPI_Shutdown" in fake.calls
+
+
+def test_struct_arguments_libffi_misplaces_are_refused(
+    steam: Steam, fake: FakeSteamLibrary, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def location_data(
+        this: int, location: SteamPartyBeaconLocation_t, kind: int, out: int, size: int
+    ) -> bool:
+        return True
+
+    fake.define(accessor("ISteamParties"), lambda: 0xF00D)
+    fake.define("SteamAPI_ISteamParties_GetBeaconLocationData", location_data)
+    parties = steam.raw.ISteamParties
+
+    # On x86-64 Linux and macOS the library would read every argument after the struct from the
+    # wrong place, and write the string through whatever pointer it found there.
+    monkeypatch.setattr("steamctypes._raw._SYSV_X86_64", True)
+    with pytest.raises(SteamError, match="cannot be called on x86-64 Linux or macOS"):
+        parties.GetBeaconLocationData(SteamPartyBeaconLocation_t(), 0, 64)
+    assert "SteamAPI_ISteamParties_GetBeaconLocationData" not in fake.calls

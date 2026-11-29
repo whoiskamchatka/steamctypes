@@ -436,6 +436,7 @@ class _MethodWriter:
         if not function.flat_name.startswith(prefix):
             raise EmitError(f"{function.flat_name} does not start with {prefix}")
         self.typedefs = {t.name: t.type for t in api.typedefs}
+        self.structs = {s.qualified_name: s for s in api.structs}
         self.refs = refs
         self.function = function
         self.where = function.flat_name
@@ -640,8 +641,66 @@ class _MethodWriter:
             return f"_raw.decode({self.result})", scalar.annotation
         return self.result, scalar.annotation
 
+    def sysv_layout(self, ctype: CType) -> tuple[int, int, bool]:
+        """Size, alignment and whether a field is off its natural alignment, on x86-64 Linux."""
+        match self.resolve(ctype):
+            case Primitive(name="bool"):
+                return 1, 1, False
+            case Primitive(name="float"):
+                return 4, 4, False
+            case Primitive(name="double"):
+                return 8, 8, False
+            case Primitive(name=name) if name in INTEGER_TYPES:
+                size = INTEGER_TYPES[name][0] // 8
+                return size, size, False
+            case Named(kind=NamedKind.ENUM):
+                return 4, 4, False
+            case Pointer() | FunctionPointer():
+                return 8, 8, False
+            case Array(element=element, length=length):
+                size, align, misaligned = self.sysv_layout(element)
+                return size * self.refs.length(length), align, misaligned
+            case Union(members=members):
+                layouts = [self.sysv_layout(m.type) for m in members]
+                align = max(a for _, a, _ in layouts)
+                size = -(-max(s for s, _, _ in layouts) // align) * align
+                return size, align, any(m for _, _, m in layouts)
+            case Named(name=name, kind=NamedKind.STRUCT):
+                struct = self.structs[name]
+                pack = {Pack.PLATFORM: 4, Pack.ONE: 1, Pack.NATURAL: None}[struct.pack]
+                offset, align, misaligned = 0, 1, False
+                for field in struct.fields:
+                    size, natural, inner = self.sysv_layout(field.type)
+                    packed = min(natural, pack) if pack else natural
+                    offset = -(-offset // packed) * packed
+                    misaligned |= inner or offset % natural != 0
+                    offset += size
+                    align = max(align, packed)
+                return max(-(-offset // align) * align, 1), align, misaligned
+            case resolved:
+                raise EmitError(f"{self.where}: no layout for {resolved}")
+
+    def misplaced_structs(self) -> list[str]:
+        """Structs passed or returned by value that libffi places differently from GCC and Clang.
+
+        x86-64 Linux and macOS pass a struct of up to 16 bytes in registers, unless a field is off
+        its natural alignment: then the compilers pass it on the stack, but libffi still uses
+        registers, so the library would read every later argument from the wrong place.
+        """
+        by_value = [p.type for p in self.function.params if p.role is Role.VALUE]
+        names: list[str] = []
+        for ctype in [*by_value, self.function.returns]:
+            if isinstance(ctype, Named) and ctype.kind is NamedKind.STRUCT:
+                size, _, misaligned = self.sysv_layout(ctype)
+                if misaligned and size <= 16:
+                    names.append(ctype.name)
+        return names
+
     def source(self) -> list[str]:
         function = self.function
+        if misplaced := self.misplaced_structs():
+            names = ", ".join(misplaced)
+            self.prepare.append(f'_raw.check_struct_passing("{function.flat_name}", "{names}")')
         for param in function.params:
             if param.role in _SIZE_ROLES:
                 self.size(param)

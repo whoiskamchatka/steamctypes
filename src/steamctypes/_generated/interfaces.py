@@ -2057,6 +2057,9 @@ class ISteamParties(_raw.Interface):
     def GetBeaconLocationData(
         self, BeaconLocation: structs.SteamPartyBeaconLocation_t, eData: int, cchDataStringOut: int
     ) -> tuple[bool, str]:
+        _raw.check_struct_passing(
+            "SteamAPI_ISteamParties_GetBeaconLocationData", "SteamPartyBeaconLocation_t"
+        )
         _cchDataStringOut = _raw.integer(cchDataStringOut, 32, True, "cchDataStringOut")
         _pchDataStringOut = _raw.out_array(ctypes.c_char, _cchDataStringOut)
         _result = self._call(

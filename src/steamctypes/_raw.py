@@ -2,6 +2,8 @@
 
 import ctypes
 import operator
+import platform
+import sys
 from collections.abc import Sequence, Sized
 from typing import Any, Generic, Self, TypeVar, cast, overload
 
@@ -12,6 +14,8 @@ from steamctypes.types import SteamID
 T = TypeVar("T", bound=ctypes.Structure)
 InterfaceT = TypeVar("InterfaceT", bound="Interface")
 Bytes = bytes | bytearray | memoryview
+# Where ctypes and the steam_api library disagree on how some small structs are passed by value.
+_SYSV_X86_64 = sys.platform != "win32" and platform.machine().lower() in ("x86_64", "amd64")
 
 
 class Interface:
@@ -64,6 +68,15 @@ class Accessor(Generic[InterfaceT]):
                 raise SteamError(f"{self.accessor} returned NULL: Steam has no {self.cls.__name__}")
             objects[self.accessor] = self.cls(dispatcher, this)
         return cast(InterfaceT, objects[self.accessor])
+
+
+def check_struct_passing(function: str, structs: str) -> None:
+    """Refuse a call whose struct arguments ctypes would put where the library does not look."""
+    if _SYSV_X86_64:
+        raise SteamError(
+            f"{function} cannot be called on x86-64 Linux or macOS: ctypes passes {structs} by "
+            "value differently from the steam_api library there"
+        )
 
 
 def integer(value: int, bits: int, signed: bool, name: str) -> int:
