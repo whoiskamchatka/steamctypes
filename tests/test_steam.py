@@ -9,6 +9,7 @@ from steamctypes import (
     SteamError,
     SteamInitError,
     VersionMismatchError,
+    restart_app_if_necessary,
 )
 from steamctypes._generated import INIT_INTERFACE_VERSIONS
 from tests.fake_steam import FakeSteamLibrary
@@ -64,3 +65,12 @@ def test_one_session_per_process(fake: FakeSteamLibrary) -> None:
     with pytest.raises(SteamError, match="again after a shutdown"):
         Steam()
     assert fake.calls.count("SteamInternal_SteamAPI_Init") == 1
+
+
+def test_restart_check_during_a_session_uses_its_library(
+    steam: Steam, fake: FakeSteamLibrary
+) -> None:
+    assert not restart_app_if_necessary(480)
+    assert fake.calls[-1] == "SteamAPI_RestartAppIfNecessary"
+    with pytest.raises(SteamError, match="lib_path cannot choose another library"):
+        restart_app_if_necessary(480, "other/steam_api64.dll")
