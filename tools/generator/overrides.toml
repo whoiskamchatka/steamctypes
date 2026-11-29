@@ -560,3 +560,20 @@ originsOut = { count = "return" }
 
 [params.SteamAPI_ISteamController_GetAnalogActionOrigins]
 originsOut = { count = "return" }
+
+# Sizes the rules do not take because their names do not read as counts.
+[params.SteamAPI_ISteamUtils_FilterText]
+pchOutFilteredText = "out_string"
+
+[params.SteamAPI_ISteamUserStats_GetMostAchievedAchievementInfo]
+pchName = "out_string"
+
+[params.SteamAPI_ISteamUserStats_GetNextMostAchievedAchievementInfo]
+pchName = "out_string"
+
+[params.SteamAPI_ISteamNetworkingSockets_GetConnectionName]
+pszName = "out_string"
+
+# nPitch is the bytes in one row of the nHeight rows, not the length of the buffer.
+[params.SteamAPI_ISteamRemotePlay_CreateMouseCursor]
+pBGRA = "raw"

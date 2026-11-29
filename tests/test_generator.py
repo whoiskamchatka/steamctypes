@@ -254,3 +254,10 @@ def test_unclear_pointers_need_an_override() -> None:
         _roles(params, {"pvData": "out_buffer", "pnCount": "out"})
     with pytest.raises(OverrideError, match=r"the count cbData is not an integer output"):
         _roles(params, {"pvData": {"role": "out_buffer", "count": "cbData"}})
+    # An integer after a buffer is its size only when named as one: nPitch counts bytes per row.
+    pitched = [
+        {"paramname": "pBGRA", "paramtype": "const void *"},
+        {"paramname": "nPitch", "paramtype": "int"},
+    ]
+    with pytest.raises(OverrideError, match=r"pBGRA\): followed by nPitch, which is not named"):
+        _roles(pitched)

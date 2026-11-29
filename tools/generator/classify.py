@@ -5,6 +5,7 @@ clear from the C type and the parameter after it; the rest need an entry in the 
 of overrides.toml, so a new SDK cannot slip an unclear pointer through with a guessed role.
 """
 
+import re
 from collections.abc import Mapping, Sequence
 from dataclasses import replace
 from typing import Any, cast
@@ -33,6 +34,9 @@ Decision = tuple[Role, str | None]
 _SIZED = INPUT_ROLES | OUTPUT_ROLES
 _BYTES = frozenset({Primitive("void"), Primitive("unsigned char")})
 _OPAQUE_KINDS = frozenset({NamedKind.INTERFACE, NamedKind.OPAQUE})
+# The rules take a size from the next parameter only when it is named as a count, such as cubData,
+# cchName or cMaxEntries. CreateMouseCursor's nPitch follows its buffer but counts bytes per row.
+_COUNT = re.compile(r"(cb|cub|cch|c)[A-Z]")
 
 
 class _Classifier:
@@ -89,7 +93,9 @@ class _Classifier:
         if param.annotations:
             return self.by_annotation(param)
         following = params[index + 1] if index + 1 < len(params) else None
-        size = following.name if following and self.is_integer(following.type) else None
+        integer = following.name if following and self.is_integer(following.type) else None
+        size = integer if integer and _COUNT.match(integer) else None
+        unnamed = f"followed by {integer}, which is not named as a size" if integer else None
 
         ctype = param.type
         if isinstance(self.resolve(ctype), FunctionPointer):
@@ -111,16 +117,20 @@ class _Classifier:
             if target == Primitive("char"):
                 return Role.STRING, None
             if target in _BYTES:
-                return (Role.BUFFER, size) if size else (Role.RAW, None)
+                return (Role.BUFFER, size) if size else unnamed or (Role.RAW, None)
             if is_struct:
                 return Role.STRUCT, None
-            return (Role.ARRAY, size) if size else "a const pointer without a count after it"
+            if size:
+                return Role.ARRAY, size
+            return unnamed or "a const pointer without a count after it"
         if target == Primitive("char"):
-            return (Role.OUT_STRING, size) if size else "a char buffer without a capacity after it"
+            if size:
+                return Role.OUT_STRING, size
+            return unnamed or "a char buffer without a capacity after it"
         if target == Primitive("void"):
-            return "a buffer the method may read or write" if size else (Role.RAW, None)
-        if size:
-            return f"an output followed by {size}, which may be its capacity"
+            return "a buffer the method may read or write" if integer else (Role.RAW, None)
+        if integer:
+            return f"an output followed by {integer}, which may be its capacity"
         return Role.OUT, None
 
     def override(
