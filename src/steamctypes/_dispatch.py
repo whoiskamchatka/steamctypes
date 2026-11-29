@@ -29,8 +29,9 @@ _IDS = {struct: callback_id for callback_id, struct in _STRUCTS.items()}
 _COMPLETED_ID = _IDS[SteamAPICallCompleted_t]
 _WAIT_INTERVAL = 0.01  # seconds between attempts to pump a frame in CallResult.wait()
 # Warnings point at the code that called Steam.run_callbacks() or CallResult.wait(): both reach
-# _read() through the same number of frames.
+# _read() through the same number of frames. A delivery runs one frame higher, in _run_frame().
 _READ_STACKLEVEL = 6
+_DELIVERY_STACKLEVEL = _READ_STACKLEVEL - 1
 
 
 def callback_id_of(struct: type[ctypes.Structure]) -> int:
@@ -293,11 +294,17 @@ class Dispatcher:
                 f"bytes. The steam_api library likely comes from another SDK version than "
                 f"{SDK_VERSION}."
             )
+            mismatched = ESteamAPICallFailure.k_ESteamAPICallFailureMismatchedCallback
+            callbacks = pending.finish(None, CallResultError(mismatched, message))
             if struct not in self._warned_results:
                 self._warned_results.add(struct)
-                warnings.warn(message, SteamWarning, stacklevel=_READ_STACKLEVEL + 1)
-            mismatched = ESteamAPICallFailure.k_ESteamAPICallFailureMismatchedCallback
-            return pending.finish(None, CallResultError(mismatched, message))
+                # Delivered after the call is settled: a warning raised as an error then joins
+                # the frame's errors instead of leaving the call pending forever.
+                warn = functools.partial(
+                    warnings.warn, message, SteamWarning, stacklevel=_DELIVERY_STACKLEVEL
+                )
+                callbacks.append(warn)
+            return callbacks
         result = struct()
         failed = ctypes.c_bool()
         fetched = self.native["SteamAPI_ManualDispatch_GetAPICallResult"](
