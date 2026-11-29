@@ -6,7 +6,7 @@ import functools
 import threading
 import time
 import warnings
-from collections.abc import Callable
+from collections.abc import Callable, Generator
 from typing import Any, Generic, TypeVar, cast
 
 from steamctypes._generated import SDK_VERSION
@@ -121,10 +121,10 @@ class Dispatcher:
         self._frame = threading.Lock()
         self._runner: int | None = None  # the thread running a frame
         self._closed = False
-
-    @property
-    def closed(self) -> bool:
-        return self._closed
+        # Synchronous calls into Steam do not take the frame lock, so calls on several threads
+        # run at once. close() waits for them, so none runs into SteamAPI_Shutdown.
+        self._calls = threading.Condition()
+        self._running_calls = 0
 
     def subscribe(self, struct: type[ctypes.Structure], handler: Handler) -> None:
         callback_id_of(struct)
@@ -179,13 +179,29 @@ class Dispatcher:
         finally:
             self._frame.release()
 
+    @contextlib.contextmanager
+    def calling(self) -> Generator[None]:
+        """Keep the session open while a synchronous call into Steam runs."""
+        with self._calls:
+            if self._closed:
+                raise SteamError("Steam has been shut down")
+            self._running_calls += 1
+        try:
+            yield
+        finally:
+            with self._calls:
+                self._running_calls -= 1
+                self._calls.notify_all()
+
     def close(self) -> list[DoneCallback]:
         """Fail pending call results and drop subscriptions; return the done callbacks to run.
 
-        Waits for a frame or call registration running on another thread.
+        Waits for a frame, call registration or synchronous call running on another thread.
         """
         with self._frame:
-            self._closed = True
+            with self._calls:
+                self._closed = True
+                self._calls.wait_for(lambda: self._running_calls == 0)
             pending, self._pending = self._pending, {}
             self._subscribers.clear()
             return [

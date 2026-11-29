@@ -1,12 +1,15 @@
 """steam.raw against the fake library, with one real method for each parameter pattern."""
 
+import array
 import ctypes
+import threading
 from typing import TYPE_CHECKING
 
 import pytest
 
 from steamctypes import CallResult, Steam, SteamError, SteamID
 from steamctypes._generated.functions import ACCESSORS
+from steamctypes._generated.interfaces import UserInterfaces
 from steamctypes._generated.structs import CSteamID, SteamItemDetails_t
 from tests.fake_steam import FakeSteamLibrary
 
@@ -32,6 +35,7 @@ def test_interfaces_come_from_their_accessors_once(steam: Steam, fake: FakeSteam
     assert friends.GetPersonaName() == "Gabé"
     assert steam.raw.ISteamFriends.GetPersonaName() == "Gabé"
     assert fake.calls.count(accessor("ISteamFriends")) == 1
+    assert UserInterfaces.ISteamFriends.accessor == accessor("ISteamFriends")  # as help() reads it
     with pytest.raises(SteamError, match="returned NULL"):
         _ = steam.raw.ISteamApps
 
@@ -109,7 +113,9 @@ def test_inputs_are_converted_and_checked(steam: Steam, fake: FakeSteamLibrary) 
     # ctypes would silently pass the low 64 bits.
     with pytest.raises(ValueError, match="steamIDRemote must be an unsigned 64-bit integer"):
         networking.SendP2PPacket(2**64, b"hi", 0, 1)
-    assert packets == [(76561197960287930, b"hi")]
+    # A memoryview of 4-byte items still sends every byte.
+    assert networking.SendP2PPacket(5, memoryview(array.array("i", [1, 2, 3, 4])), 0, 1)
+    assert [(remote, len(data)) for remote, data in packets] == [(76561197960287930, 2), (5, 16)]
 
     call = steam.raw.ISteamFriends.DownloadClanActivityCounts([SteamID(5), 6])
     assert isinstance(call, CallResult)
@@ -131,3 +137,31 @@ def test_outputs_stop_at_the_length_steam_reports(steam: Steam, fake: FakeSteamL
 
     # BeginAuthSession needs the ticket alone, not the rest of the buffer.
     assert steam.raw.ISteamUser.GetAuthSessionTicket(1024, None) == (77, ticket, 234)
+
+
+def test_shutdown_waits_for_calls_on_other_threads(steam: Steam, fake: FakeSteamLibrary) -> None:
+    inside, release = threading.Event(), threading.Event()
+    name = ctypes.create_string_buffer(b"Gabe")
+
+    def persona_name(this: int) -> int:
+        inside.set()
+        release.wait()
+        return ctypes.addressof(name)
+
+    fake.define(accessor("ISteamFriends"), lambda: 0xF00D)
+    fake.define("SteamAPI_ISteamFriends_GetPersonaName", persona_name)
+    friends = steam.raw.ISteamFriends
+    names: list[str] = []
+    caller = threading.Thread(target=lambda: names.append(friends.GetPersonaName()))
+    caller.start()
+    inside.wait()
+
+    stopper = threading.Thread(target=steam.shutdown)
+    stopper.start()
+    stopper.join(0.1)
+    # Shutting down now would destroy the interface the call is running in.
+    assert stopper.is_alive() and "SteamAPI_Shutdown" not in fake.calls
+    release.set()
+    caller.join()
+    stopper.join()
+    assert names == ["Gabe"] and "SteamAPI_Shutdown" in fake.calls

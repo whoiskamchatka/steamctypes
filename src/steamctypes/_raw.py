@@ -3,7 +3,7 @@
 import ctypes
 import operator
 from collections.abc import Sequence, Sized
-from typing import Any, Generic, TypeVar, cast
+from typing import Any, Generic, Self, TypeVar, cast, overload
 
 from steamctypes._dispatch import CallResult, Dispatcher
 from steamctypes.errors import SteamError
@@ -24,9 +24,8 @@ class Interface:
         self._this = this
 
     def _call(self, function: str, *args: object) -> Any:
-        if self._dispatcher.closed:
-            raise SteamError("Steam has been shut down")
-        return self._dispatcher.native[function](self._this, *args)
+        with self._dispatcher.calling():
+            return self._dispatcher.native[function](self._this, *args)
 
     def _call_async(self, function: str, struct: type[T], *args: object) -> CallResult[T]:
         return self._dispatcher.async_call(function, struct, self._this, *args)
@@ -49,13 +48,18 @@ class Accessor(Generic[InterfaceT]):
         self.cls = cls
         self.accessor = accessor
 
-    def __get__(self, interfaces: Interfaces, owner: object = None) -> InterfaceT:
+    @overload
+    def __get__(self, interfaces: None, owner: object = None) -> Self: ...
+    @overload
+    def __get__(self, interfaces: Interfaces, owner: object = None) -> InterfaceT: ...
+    def __get__(self, interfaces: Interfaces | None, owner: object = None) -> Self | InterfaceT:
+        if interfaces is None:  # read on the class, as help() and inspect do
+            return self
         objects = interfaces._objects  # pyright: ignore[reportPrivateUsage]
         if self.accessor not in objects:
             dispatcher = interfaces._dispatcher  # pyright: ignore[reportPrivateUsage]
-            if dispatcher.closed:
-                raise SteamError("Steam has been shut down")
-            this = dispatcher.native[self.accessor]()
+            with dispatcher.calling():
+                this = dispatcher.native[self.accessor]()
             if not this:
                 raise SteamError(f"{self.accessor} returned NULL: Steam has no {self.cls.__name__}")
             objects[self.accessor] = self.cls(dispatcher, this)
@@ -96,7 +100,8 @@ def decode(value: bytes | None) -> str:
 
 def length(name: str, *values: Sized) -> int:
     """The common length of the sequences or buffers that name counts."""
-    lengths = {len(value) for value in values}
+    # A memoryview counts items, which may be wider than the bytes buffer() copies.
+    lengths = {v.nbytes if isinstance(v, memoryview) else len(v) for v in values}
     if len(lengths) > 1:
         raise ValueError(f"the values counted by {name} differ in length")
     return lengths.pop()
