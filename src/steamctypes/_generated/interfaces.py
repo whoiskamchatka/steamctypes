@@ -422,13 +422,13 @@ class ISteamUser(_raw.Interface):
     def DecompressVoice(
         self, pCompressed: _raw.Bytes, cbDestBufferSize: int, nDesiredSampleRate: int
     ) -> tuple[int, bytes, int]:
-        _cbCompressed = _raw.integer(
-            _raw.length("cbCompressed", pCompressed), 32, False, "cbCompressed"
-        )
         _cbDestBufferSize = _raw.integer(cbDestBufferSize, 32, False, "cbDestBufferSize")
         _pCompressed = _raw.buffer(pCompressed)
         _pDestBuffer = _raw.out_array(ctypes.c_ubyte, _cbDestBufferSize)
         _nBytesWritten = typedefs.uint32()
+        _cbCompressed = _raw.integer(
+            _raw.length("cbCompressed", _pCompressed), 32, False, "cbCompressed"
+        )
         _result = self._call(
             "SteamAPI_ISteamUser_DecompressVoice",
             _pCompressed,
@@ -466,10 +466,10 @@ class ISteamUser(_raw.Interface):
         return _result
 
     def BeginAuthSession(self, pAuthTicket: _raw.Bytes, steamID: SteamID | int) -> int:
-        _cbAuthTicket = _raw.integer(
-            _raw.length("cbAuthTicket", pAuthTicket), 32, True, "cbAuthTicket"
-        )
         _pAuthTicket = _raw.buffer(pAuthTicket)
+        _cbAuthTicket = _raw.integer(
+            _raw.length("cbAuthTicket", _pAuthTicket), 32, True, "cbAuthTicket"
+        )
         _result = self._call(
             "SteamAPI_ISteamUser_BeginAuthSession",
             _pAuthTicket,
@@ -512,10 +512,10 @@ class ISteamUser(_raw.Interface):
     def RequestEncryptedAppTicket(
         self, pDataToInclude: _raw.Bytes
     ) -> CallResult[structs.EncryptedAppTicketResponse_t]:
-        _cbDataToInclude = _raw.integer(
-            _raw.length("cbDataToInclude", pDataToInclude), 32, True, "cbDataToInclude"
-        )
         _pDataToInclude = _raw.buffer(pDataToInclude)
+        _cbDataToInclude = _raw.integer(
+            _raw.length("cbDataToInclude", _pDataToInclude), 32, True, "cbDataToInclude"
+        )
         return self._call_async(
             "SteamAPI_ISteamUser_RequestEncryptedAppTicket",
             structs.EncryptedAppTicketResponse_t,
@@ -746,12 +746,12 @@ class ISteamFriends(_raw.Interface):
     def DownloadClanActivityCounts(
         self, psteamIDClans: Sequence[SteamID | int]
     ) -> CallResult[structs.DownloadClanActivityCountsResult_t]:
-        _cClansToRequest = _raw.integer(
-            _raw.length("cClansToRequest", psteamIDClans), 32, True, "cClansToRequest"
-        )
         _psteamIDClans = _raw.array(
             structs.CSteamID,
             [structs.CSteamID(_raw.steam_id(v, "psteamIDClans")) for v in psteamIDClans],
+        )
+        _cClansToRequest = _raw.integer(
+            _raw.length("cClansToRequest", _psteamIDClans), 32, True, "cClansToRequest"
         )
         return self._call_async(
             "SteamAPI_ISteamFriends_DownloadClanActivityCounts",
@@ -1677,8 +1677,8 @@ class ISteamMatchmaking(_raw.Interface):
         )
 
     def SendLobbyChatMsg(self, steamIDLobby: SteamID | int, pvMsgBody: _raw.Bytes) -> bool:
-        _cubMsgBody = _raw.integer(_raw.length("cubMsgBody", pvMsgBody), 32, True, "cubMsgBody")
         _pvMsgBody = _raw.buffer(pvMsgBody)
+        _cubMsgBody = _raw.integer(_raw.length("cubMsgBody", _pvMsgBody), 32, True, "cubMsgBody")
         _result = self._call(
             "SteamAPI_ISteamMatchmaking_SendLobbyChatMsg",
             _raw.steam_id(steamIDLobby, "steamIDLobby"),
@@ -2076,8 +2076,8 @@ class ISteamRemoteStorage(_raw.Interface):
     __slots__ = ()
 
     def FileWrite(self, pchFile: str, pvData: _raw.Bytes) -> bool:
-        _cubData = _raw.integer(_raw.length("cubData", pvData), 32, True, "cubData")
         _pvData = _raw.buffer(pvData)
+        _cubData = _raw.integer(_raw.length("cubData", _pvData), 32, True, "cubData")
         _result = self._call(
             "SteamAPI_ISteamRemoteStorage_FileWrite",
             _raw.string(pchFile, "pchFile"),
@@ -2100,8 +2100,8 @@ class ISteamRemoteStorage(_raw.Interface):
     def FileWriteAsync(
         self, pchFile: str, pvData: _raw.Bytes
     ) -> CallResult[structs.RemoteStorageFileWriteAsyncComplete_t]:
-        _cubData = _raw.integer(_raw.length("cubData", pvData), 32, False, "cubData")
         _pvData = _raw.buffer(pvData)
+        _cubData = _raw.integer(_raw.length("cubData", _pvData), 32, False, "cubData")
         return self._call_async(
             "SteamAPI_ISteamRemoteStorage_FileWriteAsync",
             structs.RemoteStorageFileWriteAsyncComplete_t,
@@ -2166,8 +2166,8 @@ class ISteamRemoteStorage(_raw.Interface):
         return _result
 
     def FileWriteStreamWriteChunk(self, writeHandle: int, pvData: _raw.Bytes) -> bool:
-        _cubData = _raw.integer(_raw.length("cubData", pvData), 32, True, "cubData")
         _pvData = _raw.buffer(pvData)
+        _cubData = _raw.integer(_raw.length("cubData", _pvData), 32, True, "cubData")
         _result = self._call(
             "SteamAPI_ISteamRemoteStorage_FileWriteStreamWriteChunk",
             _raw.integer(writeHandle, 64, False, "writeHandle"),
@@ -2852,10 +2852,10 @@ class ISteamUserStats(_raw.Interface):
     def DownloadLeaderboardEntriesForUsers(
         self, hSteamLeaderboard: int, prgUsers: Sequence[SteamID | int]
     ) -> CallResult[structs.LeaderboardScoresDownloaded_t]:
-        _cUsers = _raw.integer(_raw.length("cUsers", prgUsers), 32, True, "cUsers")
         _prgUsers = _raw.array(
             structs.CSteamID, [structs.CSteamID(_raw.steam_id(v, "prgUsers")) for v in prgUsers]
         )
+        _cUsers = _raw.integer(_raw.length("cUsers", _prgUsers), 32, True, "cUsers")
         return self._call_async(
             "SteamAPI_ISteamUserStats_DownloadLeaderboardEntriesForUsers",
             structs.LeaderboardScoresDownloaded_t,
@@ -2887,11 +2887,11 @@ class ISteamUserStats(_raw.Interface):
         nScore: int,
         pScoreDetails: Sequence[int],
     ) -> CallResult[structs.LeaderboardScoreUploaded_t]:
-        _cScoreDetailsCount = _raw.integer(
-            _raw.length("cScoreDetailsCount", pScoreDetails), 32, True, "cScoreDetailsCount"
-        )
         _pScoreDetails = _raw.array(
             typedefs.int32, [_raw.integer(v, 32, True, "pScoreDetails") for v in pScoreDetails]
+        )
+        _cScoreDetailsCount = _raw.integer(
+            _raw.length("cScoreDetailsCount", _pScoreDetails), 32, True, "cScoreDetailsCount"
         )
         return self._call_async(
             "SteamAPI_ISteamUserStats_UploadLeaderboardScore",
@@ -2993,7 +2993,7 @@ class ISteamUserStats(_raw.Interface):
 
     def GetGlobalStatHistoryInt64(self, pchStatName: str, cubData: int) -> tuple[int, list[int]]:
         _cubData = _raw.integer(cubData, 32, False, "cubData")
-        _pData = _raw.out_array(typedefs.int64, _cubData)
+        _pData = _raw.out_array(typedefs.int64, _cubData // ctypes.sizeof(typedefs.int64))
         _result = self._call(
             "SteamAPI_ISteamUserStats_GetGlobalStatHistoryInt64",
             _raw.string(pchStatName, "pchStatName"),
@@ -3004,7 +3004,7 @@ class ISteamUserStats(_raw.Interface):
 
     def GetGlobalStatHistoryDouble(self, pchStatName: str, cubData: int) -> tuple[int, list[float]]:
         _cubData = _raw.integer(cubData, 32, False, "cubData")
-        _pData = _raw.out_array(ctypes.c_double, _cubData)
+        _pData = _raw.out_array(ctypes.c_double, _cubData // ctypes.sizeof(ctypes.c_double))
         _result = self._call(
             "SteamAPI_ISteamUserStats_GetGlobalStatHistoryDouble",
             _raw.string(pchStatName, "pchStatName"),
@@ -3278,8 +3278,8 @@ class ISteamNetworking(_raw.Interface):
     def SendP2PPacket(
         self, steamIDRemote: SteamID | int, pubData: _raw.Bytes, eP2PSendType: int, nChannel: int
     ) -> bool:
-        _cubData = _raw.integer(_raw.length("cubData", pubData), 32, False, "cubData")
         _pubData = _raw.buffer(pubData)
+        _cubData = _raw.integer(_raw.length("cubData", _pubData), 32, False, "cubData")
         _result = self._call(
             "SteamAPI_ISteamNetworking_SendP2PPacket",
             _raw.steam_id(steamIDRemote, "steamIDRemote"),
@@ -3416,8 +3416,8 @@ class ISteamNetworking(_raw.Interface):
         return _result
 
     def SendDataOnSocket(self, hSocket: int, pubData: _raw.Bytes, bReliable: bool) -> bool:
-        _cubData = _raw.integer(_raw.length("cubData", pubData), 32, False, "cubData")
         _pubData = _raw.buffer(pubData)
+        _cubData = _raw.integer(_raw.length("cubData", _pubData), 32, False, "cubData")
         _result = self._call(
             "SteamAPI_ISteamNetworking_SendDataOnSocket",
             _raw.integer(hSocket, 32, False, "hSocket"),
@@ -3528,8 +3528,8 @@ class ISteamScreenshots(_raw.Interface):
     __slots__ = ()
 
     def WriteScreenshot(self, pubRGB: _raw.Bytes, nWidth: int, nHeight: int) -> int:
-        _cubRGB = _raw.integer(_raw.length("cubRGB", pubRGB), 32, False, "cubRGB")
         _pubRGB = _raw.buffer(pubRGB)
+        _cubRGB = _raw.integer(_raw.length("cubRGB", _pubRGB), 32, False, "cubRGB")
         _result = self._call(
             "SteamAPI_ISteamScreenshots_WriteScreenshot",
             _pubRGB,
@@ -3794,8 +3794,8 @@ class ISteamHTTP(_raw.Interface):
     def SetHTTPRequestRawPostBody(
         self, hRequest: int, pchContentType: str, pubBody: _raw.Bytes
     ) -> bool:
-        _unBodyLen = _raw.integer(_raw.length("unBodyLen", pubBody), 32, False, "unBodyLen")
         _pubBody = _raw.buffer(pubBody)
+        _unBodyLen = _raw.integer(_raw.length("unBodyLen", _pubBody), 32, False, "unBodyLen")
         _result = self._call(
             "SteamAPI_ISteamHTTP_SetHTTPRequestRawPostBody",
             _raw.integer(hRequest, 32, False, "hRequest"),
@@ -4597,15 +4597,15 @@ class ISteamUGC(_raw.Interface):
         return _result
 
     def CreateQueryUGCDetailsRequest(self, pvecPublishedFileID: Sequence[int]) -> int:
-        _unNumPublishedFileIDs = _raw.integer(
-            _raw.length("unNumPublishedFileIDs", pvecPublishedFileID),
-            32,
-            False,
-            "unNumPublishedFileIDs",
-        )
         _pvecPublishedFileID = _raw.array(
             typedefs.PublishedFileId_t,
             [_raw.integer(v, 64, False, "pvecPublishedFileID") for v in pvecPublishedFileID],
+        )
+        _unNumPublishedFileIDs = _raw.integer(
+            _raw.length("unNumPublishedFileIDs", _pvecPublishedFileID),
+            32,
+            False,
+            "unNumPublishedFileIDs",
         )
         _result = self._call(
             "SteamAPI_ISteamUGC_CreateQueryUGCDetailsRequest",
@@ -5371,15 +5371,15 @@ class ISteamUGC(_raw.Interface):
     def StartPlaytimeTracking(
         self, pvecPublishedFileID: Sequence[int]
     ) -> CallResult[structs.StartPlaytimeTrackingResult_t]:
-        _unNumPublishedFileIDs = _raw.integer(
-            _raw.length("unNumPublishedFileIDs", pvecPublishedFileID),
-            32,
-            False,
-            "unNumPublishedFileIDs",
-        )
         _pvecPublishedFileID = _raw.array(
             typedefs.PublishedFileId_t,
             [_raw.integer(v, 64, False, "pvecPublishedFileID") for v in pvecPublishedFileID],
+        )
+        _unNumPublishedFileIDs = _raw.integer(
+            _raw.length("unNumPublishedFileIDs", _pvecPublishedFileID),
+            32,
+            False,
+            "unNumPublishedFileIDs",
         )
         return self._call_async(
             "SteamAPI_ISteamUGC_StartPlaytimeTracking",
@@ -5391,15 +5391,15 @@ class ISteamUGC(_raw.Interface):
     def StopPlaytimeTracking(
         self, pvecPublishedFileID: Sequence[int]
     ) -> CallResult[structs.StopPlaytimeTrackingResult_t]:
-        _unNumPublishedFileIDs = _raw.integer(
-            _raw.length("unNumPublishedFileIDs", pvecPublishedFileID),
-            32,
-            False,
-            "unNumPublishedFileIDs",
-        )
         _pvecPublishedFileID = _raw.array(
             typedefs.PublishedFileId_t,
             [_raw.integer(v, 64, False, "pvecPublishedFileID") for v in pvecPublishedFileID],
+        )
+        _unNumPublishedFileIDs = _raw.integer(
+            _raw.length("unNumPublishedFileIDs", _pvecPublishedFileID),
+            32,
+            False,
+            "unNumPublishedFileIDs",
         )
         return self._call_async(
             "SteamAPI_ISteamUGC_StopPlaytimeTracking",
@@ -5490,15 +5490,15 @@ class ISteamUGC(_raw.Interface):
     def SetItemsDisabledLocally(
         self, pvecPublishedFileIDs: Sequence[int], bDisabledLocally: bool
     ) -> bool:
-        _unNumPublishedFileIDs = _raw.integer(
-            _raw.length("unNumPublishedFileIDs", pvecPublishedFileIDs),
-            32,
-            False,
-            "unNumPublishedFileIDs",
-        )
         _pvecPublishedFileIDs = _raw.array(
             typedefs.PublishedFileId_t,
             [_raw.integer(v, 64, False, "pvecPublishedFileIDs") for v in pvecPublishedFileIDs],
+        )
+        _unNumPublishedFileIDs = _raw.integer(
+            _raw.length("unNumPublishedFileIDs", _pvecPublishedFileIDs),
+            32,
+            False,
+            "unNumPublishedFileIDs",
         )
         _result = self._call(
             "SteamAPI_ISteamUGC_SetItemsDisabledLocally",
@@ -5509,15 +5509,15 @@ class ISteamUGC(_raw.Interface):
         return _result
 
     def SetSubscriptionsLoadOrder(self, pvecPublishedFileIDs: Sequence[int]) -> bool:
-        _unNumPublishedFileIDs = _raw.integer(
-            _raw.length("unNumPublishedFileIDs", pvecPublishedFileIDs),
-            32,
-            False,
-            "unNumPublishedFileIDs",
-        )
         _pvecPublishedFileIDs = _raw.array(
             typedefs.PublishedFileId_t,
             [_raw.integer(v, 64, False, "pvecPublishedFileIDs") for v in pvecPublishedFileIDs],
+        )
+        _unNumPublishedFileIDs = _raw.integer(
+            _raw.length("unNumPublishedFileIDs", _pvecPublishedFileIDs),
+            32,
+            False,
+            "unNumPublishedFileIDs",
         )
         _result = self._call(
             "SteamAPI_ISteamUGC_SetSubscriptionsLoadOrder",
@@ -5902,13 +5902,13 @@ class ISteamInventory(_raw.Interface):
         return _result, _pResultHandle.value
 
     def GetItemsByID(self, pInstanceIDs: Sequence[int]) -> tuple[bool, int]:
-        _unCountInstanceIDs = _raw.integer(
-            _raw.length("unCountInstanceIDs", pInstanceIDs), 32, False, "unCountInstanceIDs"
-        )
         _pResultHandle = typedefs.SteamInventoryResult_t()
         _pInstanceIDs = _raw.array(
             typedefs.SteamItemInstanceID_t,
             [_raw.integer(v, 64, False, "pInstanceIDs") for v in pInstanceIDs],
+        )
+        _unCountInstanceIDs = _raw.integer(
+            _raw.length("unCountInstanceIDs", _pInstanceIDs), 32, False, "unCountInstanceIDs"
         )
         _result = self._call(
             "SteamAPI_ISteamInventory_GetItemsByID",
@@ -5934,11 +5934,11 @@ class ISteamInventory(_raw.Interface):
     def DeserializeResult(
         self, pBuffer: _raw.Bytes, bRESERVED_MUST_BE_FALSE: bool
     ) -> tuple[bool, int]:
-        _unBufferSize = _raw.integer(
-            _raw.length("unBufferSize", pBuffer), 32, False, "unBufferSize"
-        )
         _pOutResultHandle = typedefs.SteamInventoryResult_t()
         _pBuffer = _raw.buffer(pBuffer)
+        _unBufferSize = _raw.integer(
+            _raw.length("unBufferSize", _pBuffer), 32, False, "unBufferSize"
+        )
         _result = self._call(
             "SteamAPI_ISteamInventory_DeserializeResult",
             _pOutResultHandle,
@@ -5951,12 +5951,6 @@ class ISteamInventory(_raw.Interface):
     def GenerateItems(
         self, pArrayItemDefs: Sequence[int], punArrayQuantity: Sequence[int]
     ) -> tuple[bool, int]:
-        _unArrayLength = _raw.integer(
-            _raw.length("unArrayLength", pArrayItemDefs, punArrayQuantity),
-            32,
-            False,
-            "unArrayLength",
-        )
         _pResultHandle = typedefs.SteamInventoryResult_t()
         _pArrayItemDefs = _raw.array(
             typedefs.SteamItemDef_t,
@@ -5965,6 +5959,12 @@ class ISteamInventory(_raw.Interface):
         _punArrayQuantity = _raw.array(
             typedefs.uint32,
             [_raw.integer(v, 32, False, "punArrayQuantity") for v in punArrayQuantity],
+        )
+        _unArrayLength = _raw.integer(
+            _raw.length("unArrayLength", _pArrayItemDefs, _punArrayQuantity),
+            32,
+            False,
+            "unArrayLength",
         )
         _result = self._call(
             "SteamAPI_ISteamInventory_GenerateItems",
@@ -5990,13 +5990,13 @@ class ISteamInventory(_raw.Interface):
         return _result, _pResultHandle.value
 
     def AddPromoItems(self, pArrayItemDefs: Sequence[int]) -> tuple[bool, int]:
-        _unArrayLength = _raw.integer(
-            _raw.length("unArrayLength", pArrayItemDefs), 32, False, "unArrayLength"
-        )
         _pResultHandle = typedefs.SteamInventoryResult_t()
         _pArrayItemDefs = _raw.array(
             typedefs.SteamItemDef_t,
             [_raw.integer(v, 32, True, "pArrayItemDefs") for v in pArrayItemDefs],
+        )
+        _unArrayLength = _raw.integer(
+            _raw.length("unArrayLength", _pArrayItemDefs), 32, False, "unArrayLength"
         )
         _result = self._call(
             "SteamAPI_ISteamInventory_AddPromoItems",
@@ -6023,18 +6023,6 @@ class ISteamInventory(_raw.Interface):
         pArrayDestroy: Sequence[int],
         punArrayDestroyQuantity: Sequence[int],
     ) -> tuple[bool, int]:
-        _unArrayGenerateLength = _raw.integer(
-            _raw.length("unArrayGenerateLength", pArrayGenerate, punArrayGenerateQuantity),
-            32,
-            False,
-            "unArrayGenerateLength",
-        )
-        _unArrayDestroyLength = _raw.integer(
-            _raw.length("unArrayDestroyLength", pArrayDestroy, punArrayDestroyQuantity),
-            32,
-            False,
-            "unArrayDestroyLength",
-        )
         _pResultHandle = typedefs.SteamInventoryResult_t()
         _pArrayGenerate = _raw.array(
             typedefs.SteamItemDef_t,
@@ -6057,6 +6045,18 @@ class ISteamInventory(_raw.Interface):
                 _raw.integer(v, 32, False, "punArrayDestroyQuantity")
                 for v in punArrayDestroyQuantity
             ],
+        )
+        _unArrayGenerateLength = _raw.integer(
+            _raw.length("unArrayGenerateLength", _pArrayGenerate, _punArrayGenerateQuantity),
+            32,
+            False,
+            "unArrayGenerateLength",
+        )
+        _unArrayDestroyLength = _raw.integer(
+            _raw.length("unArrayDestroyLength", _pArrayDestroy, _punArrayDestroyQuantity),
+            32,
+            False,
+            "unArrayDestroyLength",
         )
         _result = self._call(
             "SteamAPI_ISteamInventory_ExchangeItems",
@@ -6103,18 +6103,6 @@ class ISteamInventory(_raw.Interface):
         pArrayGet: Sequence[int],
         pArrayGetQuantity: Sequence[int],
     ) -> tuple[bool, int]:
-        _nArrayGiveLength = _raw.integer(
-            _raw.length("nArrayGiveLength", pArrayGive, pArrayGiveQuantity),
-            32,
-            False,
-            "nArrayGiveLength",
-        )
-        _nArrayGetLength = _raw.integer(
-            _raw.length("nArrayGetLength", pArrayGet, pArrayGetQuantity),
-            32,
-            False,
-            "nArrayGetLength",
-        )
         _pResultHandle = typedefs.SteamInventoryResult_t()
         _pArrayGive = _raw.array(
             typedefs.SteamItemInstanceID_t,
@@ -6131,6 +6119,18 @@ class ISteamInventory(_raw.Interface):
         _pArrayGetQuantity = _raw.array(
             typedefs.uint32,
             [_raw.integer(v, 32, False, "pArrayGetQuantity") for v in pArrayGetQuantity],
+        )
+        _nArrayGiveLength = _raw.integer(
+            _raw.length("nArrayGiveLength", _pArrayGive, _pArrayGiveQuantity),
+            32,
+            False,
+            "nArrayGiveLength",
+        )
+        _nArrayGetLength = _raw.integer(
+            _raw.length("nArrayGetLength", _pArrayGet, _pArrayGetQuantity),
+            32,
+            False,
+            "nArrayGetLength",
         )
         _result = self._call(
             "SteamAPI_ISteamInventory_TradeItems",
@@ -6210,12 +6210,6 @@ class ISteamInventory(_raw.Interface):
     def StartPurchase(
         self, pArrayItemDefs: Sequence[int], punArrayQuantity: Sequence[int]
     ) -> CallResult[structs.SteamInventoryStartPurchaseResult_t]:
-        _unArrayLength = _raw.integer(
-            _raw.length("unArrayLength", pArrayItemDefs, punArrayQuantity),
-            32,
-            False,
-            "unArrayLength",
-        )
         _pArrayItemDefs = _raw.array(
             typedefs.SteamItemDef_t,
             [_raw.integer(v, 32, True, "pArrayItemDefs") for v in pArrayItemDefs],
@@ -6223,6 +6217,12 @@ class ISteamInventory(_raw.Interface):
         _punArrayQuantity = _raw.array(
             typedefs.uint32,
             [_raw.integer(v, 32, False, "punArrayQuantity") for v in punArrayQuantity],
+        )
+        _unArrayLength = _raw.integer(
+            _raw.length("unArrayLength", _pArrayItemDefs, _punArrayQuantity),
+            32,
+            False,
+            "unArrayLength",
         )
         return self._call_async(
             "SteamAPI_ISteamInventory_StartPurchase",
@@ -6751,8 +6751,8 @@ class ISteamNetworkingMessages(_raw.Interface):
         nSendFlags: int,
         nRemoteChannel: int,
     ) -> int:
-        _cubData = _raw.integer(_raw.length("cubData", pubData), 32, False, "cubData")
         _pubData = _raw.buffer(pubData)
+        _cubData = _raw.integer(_raw.length("cubData", _pubData), 32, False, "cubData")
         _result = self._call(
             "SteamAPI_ISteamNetworkingMessages_SendMessageToUser",
             identityRemote,
@@ -6818,8 +6818,8 @@ class ISteamNetworkingSockets(_raw.Interface):
         localAddress: structs.SteamNetworkingIPAddr,
         pOptions: Sequence[structs.SteamNetworkingConfigValue_t],
     ) -> int:
-        _nOptions = _raw.integer(_raw.length("nOptions", pOptions), 32, True, "nOptions")
         _pOptions = _raw.array(structs.SteamNetworkingConfigValue_t, pOptions)
+        _nOptions = _raw.integer(_raw.length("nOptions", _pOptions), 32, True, "nOptions")
         _result = self._call(
             "SteamAPI_ISteamNetworkingSockets_CreateListenSocketIP",
             localAddress,
@@ -6833,8 +6833,8 @@ class ISteamNetworkingSockets(_raw.Interface):
         address: structs.SteamNetworkingIPAddr,
         pOptions: Sequence[structs.SteamNetworkingConfigValue_t],
     ) -> int:
-        _nOptions = _raw.integer(_raw.length("nOptions", pOptions), 32, True, "nOptions")
         _pOptions = _raw.array(structs.SteamNetworkingConfigValue_t, pOptions)
+        _nOptions = _raw.integer(_raw.length("nOptions", _pOptions), 32, True, "nOptions")
         _result = self._call(
             "SteamAPI_ISteamNetworkingSockets_ConnectByIPAddress", address, _nOptions, _pOptions
         )
@@ -6843,8 +6843,8 @@ class ISteamNetworkingSockets(_raw.Interface):
     def CreateListenSocketP2P(
         self, nLocalVirtualPort: int, pOptions: Sequence[structs.SteamNetworkingConfigValue_t]
     ) -> int:
-        _nOptions = _raw.integer(_raw.length("nOptions", pOptions), 32, True, "nOptions")
         _pOptions = _raw.array(structs.SteamNetworkingConfigValue_t, pOptions)
+        _nOptions = _raw.integer(_raw.length("nOptions", _pOptions), 32, True, "nOptions")
         _result = self._call(
             "SteamAPI_ISteamNetworkingSockets_CreateListenSocketP2P",
             _raw.integer(nLocalVirtualPort, 32, True, "nLocalVirtualPort"),
@@ -6859,8 +6859,8 @@ class ISteamNetworkingSockets(_raw.Interface):
         nRemoteVirtualPort: int,
         pOptions: Sequence[structs.SteamNetworkingConfigValue_t],
     ) -> int:
-        _nOptions = _raw.integer(_raw.length("nOptions", pOptions), 32, True, "nOptions")
         _pOptions = _raw.array(structs.SteamNetworkingConfigValue_t, pOptions)
+        _nOptions = _raw.integer(_raw.length("nOptions", _pOptions), 32, True, "nOptions")
         _result = self._call(
             "SteamAPI_ISteamNetworkingSockets_ConnectP2P",
             identityRemote,
@@ -6930,9 +6930,9 @@ class ISteamNetworkingSockets(_raw.Interface):
     def SendMessageToConnection(
         self, hConn: int, pData: _raw.Bytes, nSendFlags: int
     ) -> tuple[int, int]:
-        _cbData = _raw.integer(_raw.length("cbData", pData), 32, False, "cbData")
         _pData = _raw.buffer(pData)
         _pOutMessageNumber = typedefs.int64()
+        _cbData = _raw.integer(_raw.length("cbData", _pData), 32, False, "cbData")
         _result = self._call(
             "SteamAPI_ISteamNetworkingSockets_SendMessageToConnection",
             _raw.integer(hConn, 32, False, "hConn"),
@@ -7044,14 +7044,14 @@ class ISteamNetworkingSockets(_raw.Interface):
     def ConfigureConnectionLanes(
         self, hConn: int, pLanePriorities: Sequence[int], pLaneWeights: Sequence[int]
     ) -> int:
-        _nNumLanes = _raw.integer(
-            _raw.length("nNumLanes", pLanePriorities, pLaneWeights), 32, True, "nNumLanes"
-        )
         _pLanePriorities = _raw.array(
             ctypes.c_int, [_raw.integer(v, 32, True, "pLanePriorities") for v in pLanePriorities]
         )
         _pLaneWeights = _raw.array(
             typedefs.uint16, [_raw.integer(v, 16, False, "pLaneWeights") for v in pLaneWeights]
+        )
+        _nNumLanes = _raw.integer(
+            _raw.length("nNumLanes", _pLanePriorities, _pLaneWeights), 32, True, "nNumLanes"
         )
         _result = self._call(
             "SteamAPI_ISteamNetworkingSockets_ConfigureConnectionLanes",
@@ -7107,8 +7107,8 @@ class ISteamNetworkingSockets(_raw.Interface):
         return _result
 
     def ReceivedRelayAuthTicket(self, pvTicket: _raw.Bytes, pOutParsedTicket: object) -> bool:
-        _cbTicket = _raw.integer(_raw.length("cbTicket", pvTicket), 32, True, "cbTicket")
         _pvTicket = _raw.buffer(pvTicket)
+        _cbTicket = _raw.integer(_raw.length("cbTicket", _pvTicket), 32, True, "cbTicket")
         _result = self._call(
             "SteamAPI_ISteamNetworkingSockets_ReceivedRelayAuthTicket",
             _pvTicket,
@@ -7137,8 +7137,8 @@ class ISteamNetworkingSockets(_raw.Interface):
         nRemoteVirtualPort: int,
         pOptions: Sequence[structs.SteamNetworkingConfigValue_t],
     ) -> int:
-        _nOptions = _raw.integer(_raw.length("nOptions", pOptions), 32, True, "nOptions")
         _pOptions = _raw.array(structs.SteamNetworkingConfigValue_t, pOptions)
+        _nOptions = _raw.integer(_raw.length("nOptions", _pOptions), 32, True, "nOptions")
         _result = self._call(
             "SteamAPI_ISteamNetworkingSockets_ConnectToHostedDedicatedServer",
             identityTarget,
@@ -7166,8 +7166,8 @@ class ISteamNetworkingSockets(_raw.Interface):
     def CreateHostedDedicatedServerListenSocket(
         self, nLocalVirtualPort: int, pOptions: Sequence[structs.SteamNetworkingConfigValue_t]
     ) -> int:
-        _nOptions = _raw.integer(_raw.length("nOptions", pOptions), 32, True, "nOptions")
         _pOptions = _raw.array(structs.SteamNetworkingConfigValue_t, pOptions)
+        _nOptions = _raw.integer(_raw.length("nOptions", _pOptions), 32, True, "nOptions")
         _result = self._call(
             "SteamAPI_ISteamNetworkingSockets_CreateHostedDedicatedServerListenSocket",
             _raw.integer(nLocalVirtualPort, 32, True, "nLocalVirtualPort"),
@@ -7197,8 +7197,8 @@ class ISteamNetworkingSockets(_raw.Interface):
         nRemoteVirtualPort: int,
         pOptions: Sequence[structs.SteamNetworkingConfigValue_t],
     ) -> int:
-        _nOptions = _raw.integer(_raw.length("nOptions", pOptions), 32, True, "nOptions")
         _pOptions = _raw.array(structs.SteamNetworkingConfigValue_t, pOptions)
+        _nOptions = _raw.integer(_raw.length("nOptions", _pOptions), 32, True, "nOptions")
         _result = self._call(
             "SteamAPI_ISteamNetworkingSockets_ConnectP2PCustomSignaling",
             pSignaling,
@@ -7210,8 +7210,8 @@ class ISteamNetworkingSockets(_raw.Interface):
         return _result
 
     def ReceivedP2PCustomSignal(self, pMsg: _raw.Bytes, pContext: object) -> bool:
-        _cbMsg = _raw.integer(_raw.length("cbMsg", pMsg), 32, True, "cbMsg")
         _pMsg = _raw.buffer(pMsg)
+        _cbMsg = _raw.integer(_raw.length("cbMsg", _pMsg), 32, True, "cbMsg")
         _result = self._call(
             "SteamAPI_ISteamNetworkingSockets_ReceivedP2PCustomSignal", _pMsg, _cbMsg, pContext
         )
@@ -7232,11 +7232,11 @@ class ISteamNetworkingSockets(_raw.Interface):
         )
 
     def SetCertificate(self, pCertificate: _raw.Bytes) -> tuple[bool, str]:
-        _cbCertificate = _raw.integer(
-            _raw.length("cbCertificate", pCertificate), 32, True, "cbCertificate"
-        )
         _pCertificate = _raw.buffer(pCertificate)
         _errMsg = typedefs.SteamNetworkingErrMsg()
+        _cbCertificate = _raw.integer(
+            _raw.length("cbCertificate", _pCertificate), 32, True, "cbCertificate"
+        )
         _result = self._call(
             "SteamAPI_ISteamNetworkingSockets_SetCertificate",
             _pCertificate,
@@ -7270,8 +7270,8 @@ class ISteamNetworkingSockets(_raw.Interface):
     def CreateListenSocketP2PFakeIP(
         self, idxFakePort: int, pOptions: Sequence[structs.SteamNetworkingConfigValue_t]
     ) -> int:
-        _nOptions = _raw.integer(_raw.length("nOptions", pOptions), 32, True, "nOptions")
         _pOptions = _raw.array(structs.SteamNetworkingConfigValue_t, pOptions)
+        _nOptions = _raw.integer(_raw.length("nOptions", _pOptions), 32, True, "nOptions")
         _result = self._call(
             "SteamAPI_ISteamNetworkingSockets_CreateListenSocketP2PFakeIP",
             _raw.integer(idxFakePort, 32, True, "idxFakePort"),
@@ -7759,10 +7759,10 @@ class ISteamGameServer(_raw.Interface):
         return _result, _raw.data(_pTicket, _pcbTicket.value), _pcbTicket.value
 
     def BeginAuthSession(self, pAuthTicket: _raw.Bytes, steamID: SteamID | int) -> int:
-        _cbAuthTicket = _raw.integer(
-            _raw.length("cbAuthTicket", pAuthTicket), 32, True, "cbAuthTicket"
-        )
         _pAuthTicket = _raw.buffer(pAuthTicket)
+        _cbAuthTicket = _raw.integer(
+            _raw.length("cbAuthTicket", _pAuthTicket), 32, True, "cbAuthTicket"
+        )
         _result = self._call(
             "SteamAPI_ISteamGameServer_BeginAuthSession",
             _pAuthTicket,
@@ -7811,8 +7811,8 @@ class ISteamGameServer(_raw.Interface):
         return _result
 
     def HandleIncomingPacket(self, pData: _raw.Bytes, srcIP: int, srcPort: int) -> bool:
-        _cbData = _raw.integer(_raw.length("cbData", pData), 32, True, "cbData")
         _pData = _raw.buffer(pData)
+        _cbData = _raw.integer(_raw.length("cbData", _pData), 32, True, "cbData")
         _result = self._call(
             "SteamAPI_ISteamGameServer_HandleIncomingPacket",
             _pData,
@@ -7853,11 +7853,11 @@ class ISteamGameServer(_raw.Interface):
     def SendUserConnectAndAuthenticate_DEPRECATED(
         self, unIPClient: int, pvAuthBlob: _raw.Bytes
     ) -> tuple[bool, SteamID]:
-        _cubAuthBlobSize = _raw.integer(
-            _raw.length("cubAuthBlobSize", pvAuthBlob), 32, False, "cubAuthBlobSize"
-        )
         _pvAuthBlob = _raw.buffer(pvAuthBlob)
         _pSteamIDUser = structs.CSteamID()
+        _cubAuthBlobSize = _raw.integer(
+            _raw.length("cubAuthBlobSize", _pvAuthBlob), 32, False, "cubAuthBlobSize"
+        )
         _result = self._call(
             "SteamAPI_ISteamGameServer_SendUserConnectAndAuthenticate_DEPRECATED",
             _raw.integer(unIPClient, 32, False, "unIPClient"),
@@ -7994,8 +7994,8 @@ class ISteamNetworkingFakeUDPPort(_raw.Interface):
     def SendMessageToFakeIP(
         self, remoteAddress: structs.SteamNetworkingIPAddr, pData: _raw.Bytes, nSendFlags: int
     ) -> int:
-        _cbData = _raw.integer(_raw.length("cbData", pData), 32, False, "cbData")
         _pData = _raw.buffer(pData)
+        _cbData = _raw.integer(_raw.length("cbData", _pData), 32, False, "cbData")
         _result = self._call(
             "SteamAPI_ISteamNetworkingFakeUDPPort_SendMessageToFakeIP",
             remoteAddress,
