@@ -7,8 +7,8 @@ import warnings
 import pytest
 
 from steamctypes import CallResult, CallResultError, Steam, SteamError, SteamWarning
-from steamctypes._generated.enums import ESteamAPICallFailure
-from steamctypes._generated.structs import (
+from steamctypes.enums import ESteamAPICallFailure
+from steamctypes.structs import (
     GSStatsUnloaded_t,
     HTML_StartRequest_t,
     LeaderboardFindResult_t,
