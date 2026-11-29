@@ -114,3 +114,20 @@ def test_inputs_are_converted_and_checked(steam: Steam, fake: FakeSteamLibrary) 
     call = steam.raw.ISteamFriends.DownloadClanActivityCounts([SteamID(5), 6])
     assert isinstance(call, CallResult)
     assert clans == [[5, 6]]
+
+
+def test_outputs_stop_at_the_length_steam_reports(steam: Steam, fake: FakeSteamLibrary) -> None:
+    ticket = bytes(range(234))
+
+    def auth_ticket(
+        this: int, buffer: int, size: int, written: "_Pointer[ctypes.c_uint32]", identity: int
+    ) -> int:
+        ctypes.memmove(buffer, ticket, len(ticket))
+        written.contents.value = len(ticket)
+        return 77
+
+    fake.define(accessor("ISteamUser"), lambda: 0xF00D)
+    fake.define("SteamAPI_ISteamUser_GetAuthSessionTicket", auth_ticket)
+
+    # BeginAuthSession needs the ticket alone, not the rest of the buffer.
+    assert steam.raw.ISteamUser.GetAuthSessionTicket(1024, None) == (77, ticket, 234)

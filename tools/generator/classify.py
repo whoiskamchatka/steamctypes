@@ -78,7 +78,9 @@ class _Classifier:
             and ctype.const
             and not isinstance(self.resolve(ctype.target), Pointer)
         ):
-            return Role.ARRAY, kinds[AnnotationKind.ARRAY_COUNT].size
+            if (count := kinds.get(AnnotationKind.ARRAY_COUNT)) is not None:
+                return Role.ARRAY, count.size
+            return f"annotations classify.py does not know: {', '.join(k.value for k in kinds)}"
         return "array_count on a pointer the method may write through"
 
     def by_rule(self, params: Sequence[Param], index: int) -> Decision | str:
@@ -121,25 +123,41 @@ class _Classifier:
             return f"an output followed by {size}, which may be its capacity"
         return Role.OUT, None
 
-    def override(self, value: object, params: Sequence[Param], index: int, where: str) -> Decision:
+    def override(
+        self, value: object, rule: Decision | str, params: Sequence[Param], index: int, where: str
+    ) -> tuple[Decision, str | None]:
+        """The decision of an override and the count it names, if any."""
         if isinstance(value, str):
             spec: dict[str, Any] = {"role": value}
         elif isinstance(value, dict):
             spec = cast(dict[str, Any], value)
         else:
             self.problems.append(f"{where}: expected a role or a table")
-            return Role.RAW, None
-        if unknown := spec.keys() - {"role", "size"}:
+            return (Role.RAW, None), None
+        if unknown := spec.keys() - {"role", "size", "count"}:
             self.problems.append(f"{where}: unknown keys {', '.join(sorted(unknown))}")
+        count = spec.get("count")
+        if count is not None and not isinstance(count, str):
+            self.problems.append(f"{where}: count must name a parameter or be 'return'")
+            count = None
+        if "role" not in spec:
+            # Only a count: the role stays what the rules give.
+            if count is None or "size" in spec:
+                self.problems.append(f"{where}: give a role, or only a count")
+            elif isinstance(rule, str):
+                self.problems.append(f"{where}: {rule}; give the role as well")
+            else:
+                return rule, count
+            return (Role.RAW, None), None
         try:
-            role = Role(spec.get("role"))
+            role = Role(spec["role"])
         except ValueError:
             self.problems.append(f"{where}: role must be one of {', '.join(r.value for r in Role)}")
-            return Role.RAW, None
+            return (Role.RAW, None), None
         if role not in _SIZED:
             if "size" in spec:
                 self.problems.append(f"{where}: a {role.value} parameter has no size")
-            return role, None
+            return (role, None), count
         size = spec.get("size")
         if size is None:
             following = params[index + 1] if index + 1 < len(params) else None
@@ -150,7 +168,7 @@ class _Classifier:
         if size is not None and not isinstance(size, str):
             self.problems.append(f"{where}: size must name a parameter or constant")
             size = None
-        return role, size
+        return (role, size), count
 
     def method(self, function: Function) -> Function:
         where = f"params.{function.flat_name}"
@@ -160,14 +178,18 @@ class _Classifier:
         self.problems += [f"{where}.{name}: no such parameter" for name in fixes.keys() - by_name]
 
         decided: dict[str, Decision] = {}
+        counts: dict[str, str] = {}
         unclear: dict[str, str] = {}
         for index, param in enumerate(params):
             rule = self.by_rule(params, index)
             if param.name in fixes:
-                fix = self.override(fixes[param.name], params, index, f"{where}.{param.name}")
-                if fix == rule:
-                    self.problems.append(f"{where}.{param.name}: the rules already decide that")
+                here = f"{where}.{param.name}"
+                fix, count = self.override(fixes[param.name], rule, params, index, here)
+                if fix == rule and count is None:
+                    self.problems.append(f"{here}: the rules already decide that")
                 decided[param.name] = fix
+                if count is not None:
+                    counts[param.name] = count
             elif isinstance(rule, str):
                 unclear[param.name] = rule
             else:
@@ -201,6 +223,20 @@ class _Classifier:
                 self.problems.append(f"{function.flat_name}({size}): a size cannot have a role")
             decided[size] = size_role, None
             unclear.pop(size, None)
+        for name, count in counts.items():
+            here = f"{function.flat_name}({name})"
+            counter = by_name.get(count)
+            if decided[name][0] not in (Role.OUT_ARRAY, Role.OUT_BUFFER):
+                self.problems.append(f"{here}: only an out_array or out_buffer has a count")
+            elif count == "return":
+                if not self.is_integer(function.returns):
+                    self.problems.append(f"{here}: the method does not return an integer")
+            elif (
+                counter is None
+                or decided.get(count, (None, None))[0] is not Role.OUT
+                or not self.is_integer_pointer(counter.type)
+            ):
+                self.problems.append(f"{here}: the count {count} is not an integer output")
         self.problems += [
             f"{function.flat_name}({name}): {reason}; give it a role in [params]"
             for name, reason in unclear.items()
@@ -210,7 +246,10 @@ class _Classifier:
         return replace(
             function,
             params=tuple(
-                replace(p, role=decided[p.name][0], size=decided[p.name][1]) for p in params
+                replace(
+                    p, role=decided[p.name][0], size=decided[p.name][1], count=counts.get(p.name)
+                )
+                for p in params
             ),
         )
 

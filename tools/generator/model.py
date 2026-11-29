@@ -117,6 +117,8 @@ class Param:
     annotations: tuple[Annotation, ...] = ()
     role: Role | None = None  # None until classified; only interface methods are
     size: str | None = None  # for a sized role: the parameter or constant giving the size
+    # For an output: the integer output parameter, or "return", that says how much was written.
+    count: str | None = None
 
 
 @dataclass(frozen=True)

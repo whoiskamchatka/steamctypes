@@ -324,7 +324,7 @@ class ISteamUser(_raw.Interface):
             _raw.integer(usPortServer, 16, False, "usPortServer"),
             bSecure,
         )
-        return _result, _raw.data(_pAuthBlob)
+        return _result, _raw.data(_pAuthBlob, _result)
 
     def TerminateGameConnection_DEPRECATED(self, unIPServer: int, usPortServer: int) -> None:
         self._call(
@@ -411,9 +411,11 @@ class ISteamUser(_raw.Interface):
         )
         return (
             _result,
-            _raw.data(_pDestBuffer),
+            _raw.data(_pDestBuffer, _nBytesWritten.value),
             _nBytesWritten.value,
-            _raw.data(_pUncompressedDestBuffer_Deprecated),
+            _raw.data(
+                _pUncompressedDestBuffer_Deprecated, _nUncompressBytesWritten_Deprecated.value
+            ),
             _nUncompressBytesWritten_Deprecated.value,
         )
 
@@ -434,7 +436,7 @@ class ISteamUser(_raw.Interface):
             _nBytesWritten,
             _raw.integer(nDesiredSampleRate, 32, False, "nDesiredSampleRate"),
         )
-        return _result, _raw.data(_pDestBuffer), _nBytesWritten.value
+        return _result, _raw.data(_pDestBuffer, _nBytesWritten.value), _nBytesWritten.value
 
     def GetVoiceOptimalSampleRate(self) -> int:
         _result = self._call("SteamAPI_ISteamUser_GetVoiceOptimalSampleRate")
@@ -453,7 +455,7 @@ class ISteamUser(_raw.Interface):
             _pcbTicket,
             pSteamNetworkingIdentity,
         )
-        return _result, _raw.data(_pTicket), _pcbTicket.value
+        return _result, _raw.data(_pTicket, _pcbTicket.value), _pcbTicket.value
 
     def GetAuthTicketForWebApi(self, pchIdentity: str) -> int:
         _result = self._call(
@@ -522,7 +524,7 @@ class ISteamUser(_raw.Interface):
         _result = self._call(
             "SteamAPI_ISteamUser_GetEncryptedAppTicket", _pTicket, _cbMaxTicket, _pcbTicket
         )
-        return _result, _raw.data(_pTicket), _pcbTicket.value
+        return _result, _raw.data(_pTicket, _pcbTicket.value), _pcbTicket.value
 
     def GetGameBadgeLevel(self, nSeries: int, bFoil: bool) -> int:
         _result = self._call(
@@ -1005,7 +1007,7 @@ class ISteamFriends(_raw.Interface):
         )
         return (
             _result,
-            _raw.data(_prgchText),
+            _raw.data(_prgchText, _result),
             _peChatEntryType.value,
             SteamID(_psteamidChatter.m_steamid),
         )
@@ -1067,7 +1069,7 @@ class ISteamFriends(_raw.Interface):
             _cubData,
             _peChatEntryType,
         )
-        return _result, _raw.data(_pvData), _peChatEntryType.value
+        return _result, _raw.data(_pvData, _result), _peChatEntryType.value
 
     def GetFollowerCount(
         self, steamID: SteamID | int
@@ -1693,7 +1695,12 @@ class ISteamMatchmaking(_raw.Interface):
             _cubData,
             _peChatEntryType,
         )
-        return _result, SteamID(_pSteamIDUser.m_steamid), _raw.data(_pvData), _peChatEntryType.value
+        return (
+            _result,
+            SteamID(_pSteamIDUser.m_steamid),
+            _raw.data(_pvData, _result),
+            _peChatEntryType.value,
+        )
 
     def RequestLobbyData(self, steamIDLobby: SteamID | int) -> bool:
         _result = self._call(
@@ -2077,7 +2084,7 @@ class ISteamRemoteStorage(_raw.Interface):
             _pvData,
             _cubDataToRead,
         )
-        return _result, _raw.data(_pvData)
+        return _result, _raw.data(_pvData, _result)
 
     def FileWriteAsync(
         self, pchFile: str, pvData: _raw.Bytes
@@ -2289,7 +2296,7 @@ class ISteamRemoteStorage(_raw.Interface):
             _raw.integer(cOffset, 32, False, "cOffset"),
             _raw.integer(eAction, 32, True, "eAction"),
         )
-        return _result, _raw.data(_pvData)
+        return _result, _raw.data(_pvData, _result)
 
     def GetCachedUGCCount(self) -> int:
         _result = self._call("SteamAPI_ISteamRemoteStorage_GetCachedUGCCount")
@@ -2980,7 +2987,7 @@ class ISteamUserStats(_raw.Interface):
             _pData,
             _cubData,
         )
-        return _result, _raw.items(_pData)
+        return _result, _raw.items(_pData, _result)
 
     def GetGlobalStatHistoryDouble(self, pchStatName: str, cubData: int) -> tuple[int, list[float]]:
         _cubData = _raw.integer(cubData, 32, False, "cubData")
@@ -2991,7 +2998,7 @@ class ISteamUserStats(_raw.Interface):
             _pData,
             _cubData,
         )
-        return _result, _raw.items(_pData)
+        return _result, _raw.items(_pData, _result)
 
     def GetAchievementProgressLimitsInt32(self, pchName: str) -> tuple[bool, int, int]:
         _pnMinProgress = typedefs.int32()
@@ -3116,7 +3123,7 @@ class ISteamApps(_raw.Interface):
             _pvecDepots,
             _cMaxDepots,
         )
-        return _result, _raw.items(_pvecDepots)
+        return _result, _raw.items(_pvecDepots, _result)
 
     def GetAppInstallDir(self, appID: int, cchFolderBufferSize: int) -> tuple[int, str]:
         _cchFolderBufferSize = _raw.integer(cchFolderBufferSize, 32, False, "cchFolderBufferSize")
@@ -3292,7 +3299,12 @@ class ISteamNetworking(_raw.Interface):
             _psteamIDRemote,
             _raw.integer(nChannel, 32, True, "nChannel"),
         )
-        return _result, _raw.data(_pubDest), _pcubMsgSize.value, SteamID(_psteamIDRemote.m_steamid)
+        return (
+            _result,
+            _raw.data(_pubDest, _pcubMsgSize.value),
+            _pcubMsgSize.value,
+            SteamID(_psteamIDRemote.m_steamid),
+        )
 
     def AcceptP2PSessionWithUser(self, steamIDRemote: SteamID | int) -> bool:
         _result = self._call(
@@ -3422,7 +3434,7 @@ class ISteamNetworking(_raw.Interface):
             _cubDest,
             _pcubMsgSize,
         )
-        return _result, _raw.data(_pubDest), _pcubMsgSize.value
+        return _result, _raw.data(_pubDest, _pcubMsgSize.value), _pcubMsgSize.value
 
     def IsDataAvailable(self, hListenSocket: int) -> tuple[bool, int, int]:
         _pcubMsgSize = typedefs.uint32()
@@ -3448,7 +3460,7 @@ class ISteamNetworking(_raw.Interface):
             _pcubMsgSize,
             _phSocket,
         )
-        return _result, _raw.data(_pubDest), _pcubMsgSize.value, _phSocket.value
+        return _result, _raw.data(_pubDest, _pcubMsgSize.value), _pcubMsgSize.value, _phSocket.value
 
     def GetSocketInfo(
         self, hSocket: int
@@ -3873,7 +3885,7 @@ class ISteamInput(_raw.Interface):
     def GetConnectedControllers(self) -> tuple[int, list[int]]:
         _handlesOut = _raw.out_array(typedefs.InputHandle_t, 16)
         _result = self._call("SteamAPI_ISteamInput_GetConnectedControllers", _handlesOut)
-        return _result, _raw.items(_handlesOut)
+        return _result, _raw.items(_handlesOut, _result)
 
     def EnableDeviceCallbacks(self) -> None:
         self._call("SteamAPI_ISteamInput_EnableDeviceCallbacks")
@@ -3929,7 +3941,7 @@ class ISteamInput(_raw.Interface):
             _raw.integer(inputHandle, 64, False, "inputHandle"),
             _handlesOut,
         )
-        return _result, _raw.items(_handlesOut)
+        return _result, _raw.items(_handlesOut, _result)
 
     def GetDigitalActionHandle(self, pszActionName: str) -> int:
         _result = self._call(
@@ -3959,7 +3971,7 @@ class ISteamInput(_raw.Interface):
             _raw.integer(digitalActionHandle, 64, False, "digitalActionHandle"),
             _originsOut,
         )
-        return _result, _raw.items(_originsOut)
+        return _result, _raw.items(_originsOut, _result)
 
     def GetStringForDigitalActionName(self, eActionHandle: int) -> str:
         _result = self._call(
@@ -3996,7 +4008,7 @@ class ISteamInput(_raw.Interface):
             _raw.integer(analogActionHandle, 64, False, "analogActionHandle"),
             _originsOut,
         )
-        return _result, _raw.items(_originsOut)
+        return _result, _raw.items(_originsOut, _result)
 
     def GetGlyphPNGForActionOrigin(self, eOrigin: int, eSize: int, unFlags: int) -> str:
         _result = self._call(
@@ -4239,7 +4251,7 @@ class ISteamController(_raw.Interface):
     def GetConnectedControllers(self) -> tuple[int, list[int]]:
         _handlesOut = _raw.out_array(typedefs.ControllerHandle_t, 16)
         _result = self._call("SteamAPI_ISteamController_GetConnectedControllers", _handlesOut)
-        return _result, _raw.items(_handlesOut)
+        return _result, _raw.items(_handlesOut, _result)
 
     def GetActionSetHandle(self, pszActionSetName: str) -> int:
         _result = self._call(
@@ -4289,7 +4301,7 @@ class ISteamController(_raw.Interface):
             _raw.integer(controllerHandle, 64, False, "controllerHandle"),
             _handlesOut,
         )
-        return _result, _raw.items(_handlesOut)
+        return _result, _raw.items(_handlesOut, _result)
 
     def GetDigitalActionHandle(self, pszActionName: str) -> int:
         _result = self._call(
@@ -4319,7 +4331,7 @@ class ISteamController(_raw.Interface):
             _raw.integer(digitalActionHandle, 64, False, "digitalActionHandle"),
             _originsOut,
         )
-        return _result, _raw.items(_originsOut)
+        return _result, _raw.items(_originsOut, _result)
 
     def GetAnalogActionHandle(self, pszActionName: str) -> int:
         _result = self._call(
@@ -4349,7 +4361,7 @@ class ISteamController(_raw.Interface):
             _raw.integer(analogActionHandle, 64, False, "analogActionHandle"),
             _originsOut,
         )
-        return _result, _raw.items(_originsOut)
+        return _result, _raw.items(_originsOut, _result)
 
     def GetGlyphForActionOrigin(self, eOrigin: int) -> str:
         _result = self._call(
@@ -4802,7 +4814,7 @@ class ISteamUGC(_raw.Interface):
             _pvecDescriptors,
             _cMaxEntries,
         )
-        return _result, _raw.items(_pvecDescriptors)
+        return _result, _raw.items(_pvecDescriptors, _result)
 
     def ReleaseQueryUGCRequest(self, handle: int) -> bool:
         _result = self._call(
@@ -5274,7 +5286,7 @@ class ISteamUGC(_raw.Interface):
             _cMaxEntries,
             bIncludeLocallyDisabled,
         )
-        return _result, _raw.items(_pvecPublishedFileID)
+        return _result, _raw.items(_pvecPublishedFileID, _result)
 
     def GetItemState(self, nPublishedFileID: int) -> int:
         _result = self._call(
@@ -5437,7 +5449,7 @@ class ISteamUGC(_raw.Interface):
         _result = self._call(
             "SteamAPI_ISteamUGC_GetUserContentDescriptorPreferences", _pvecDescriptors, _cMaxEntries
         )
-        return _result, _raw.items(_pvecDescriptors)
+        return _result, _raw.items(_pvecDescriptors, _result)
 
     def SetItemsDisabledLocally(
         self, pvecPublishedFileIDs: Sequence[int], bDisabledLocally: bool
@@ -5485,7 +5497,7 @@ class ISteamUGC(_raw.Interface):
         _result = self._call(
             "SteamAPI_ISteamUGC_GetDownloadedItems", _pvecPublishedFileIDs, _cMaxEntries
         )
-        return _result, _raw.items(_pvecPublishedFileIDs)
+        return _result, _raw.items(_pvecPublishedFileIDs, _result)
 
 
 class ISteamHTMLSurface(_raw.Interface):
@@ -6610,7 +6622,7 @@ class ISteamRemotePlay(_raw.Interface):
         _unMaxEvents = _raw.integer(unMaxEvents, 32, False, "unMaxEvents")
         _pInput = _raw.out_array(structs.RemotePlayInput_t, _unMaxEvents)
         _result = self._call("SteamAPI_ISteamRemotePlay_GetInput", _pInput, _unMaxEvents)
-        return _result, _raw.items(_pInput)
+        return _result, _raw.items(_pInput, _result)
 
     def SetMouseVisibility(self, unSessionID: int, bVisible: bool) -> None:
         self._call(
@@ -7302,7 +7314,7 @@ class ISteamNetworkingUtils(_raw.Interface):
         _nListSz = _raw.integer(nListSz, 32, True, "nListSz")
         _list = _raw.out_array(typedefs.SteamNetworkingPOPID, _nListSz)
         _result = self._call("SteamAPI_ISteamNetworkingUtils_GetPOPList", _list, _nListSz)
-        return _result, _raw.items(_list)
+        return _result, _raw.items(_list, _result)
 
     def GetLocalTimestamp(self) -> int:
         _result = self._call("SteamAPI_ISteamNetworkingUtils_GetLocalTimestamp")
@@ -7664,7 +7676,7 @@ class ISteamGameServer(_raw.Interface):
             _pcbTicket,
             pSnid,
         )
-        return _result, _raw.data(_pTicket), _pcbTicket.value
+        return _result, _raw.data(_pTicket, _pcbTicket.value), _pcbTicket.value
 
     def BeginAuthSession(self, pAuthTicket: _raw.Bytes, steamID: SteamID | int) -> int:
         _cbAuthTicket = _raw.length("cbAuthTicket", pAuthTicket)
@@ -7736,7 +7748,7 @@ class ISteamGameServer(_raw.Interface):
         _result = self._call(
             "SteamAPI_ISteamGameServer_GetNextOutgoingPacket", _pOut, _cbMaxOut, _pNetAdr, _pPort
         )
-        return _result, _raw.data(_pOut), _pNetAdr.value, _pPort.value
+        return _result, _raw.data(_pOut, _result), _pNetAdr.value, _pPort.value
 
     def AssociateWithClan(
         self, steamIDClan: SteamID | int

@@ -252,3 +252,5 @@ def test_unclear_pointers_need_an_override() -> None:
     assert roles["cbData"] == (Role.CAPACITY, None)
     with pytest.raises(OverrideError, match=r"pnCount: the rules already decide that"):
         _roles(params, {"pvData": "out_buffer", "pnCount": "out"})
+    with pytest.raises(OverrideError, match=r"the count cbData is not an integer output"):
+        _roles(params, {"pvData": {"role": "out_buffer", "count": "cbData"}})
