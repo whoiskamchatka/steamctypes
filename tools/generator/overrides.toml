@@ -577,3 +577,10 @@ pszName = "out_string"
 # nPitch is the bytes in one row of the nHeight rows, not the length of the buffer.
 [params.SteamAPI_ISteamRemotePlay_CreateMouseCursor]
 pBGRA = "raw"
+
+# Call handles written through a pointer, with the struct their call result delivers.
+[params.SteamAPI_ISteamHTTP_SendHTTPRequest]
+pCallHandle = { result = "HTTPRequestCompleted_t" }
+
+[params.SteamAPI_ISteamHTTP_SendHTTPRequestAndStreamResponse]
+pCallHandle = { result = "HTTPRequestCompleted_t" }

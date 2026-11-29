@@ -10,7 +10,12 @@ import pytest
 from steamctypes import CallResult, Steam, SteamError, SteamID
 from steamctypes._generated.functions import ACCESSORS
 from steamctypes._generated.interfaces import UserInterfaces
-from steamctypes.structs import CSteamID, SteamItemDetails_t, SteamPartyBeaconLocation_t
+from steamctypes.structs import (
+    CSteamID,
+    HTTPRequestCompleted_t,
+    SteamItemDetails_t,
+    SteamPartyBeaconLocation_t,
+)
 from tests.fake_steam import FakeSteamLibrary
 
 if TYPE_CHECKING:
@@ -185,3 +190,19 @@ def test_struct_arguments_libffi_misplaces_are_refused(
     with pytest.raises(SteamError, match="cannot be called on x86-64 Linux or macOS"):
         parties.GetBeaconLocationData(SteamPartyBeaconLocation_t(), 0, 64)
     assert "SteamAPI_ISteamParties_GetBeaconLocationData" not in fake.calls
+
+
+def test_call_handles_written_through_a_pointer_become_call_results(
+    steam: Steam, fake: FakeSteamLibrary
+) -> None:
+    def send(this: int, request: int, handle: "_Pointer[ctypes.c_uint64]") -> bool:
+        handle.contents.value = 99
+        return True
+
+    fake.define(accessor("ISteamHTTP"), lambda: 0xF00D)
+    fake.define("SteamAPI_ISteamHTTP_SendHTTPRequest", send)
+
+    sent, call = steam.raw.ISteamHTTP.SendHTTPRequest(5)
+    fake.complete_call(99, HTTPRequestCompleted_t(m_hRequest=5, m_bRequestSuccessful=True))
+    steam.run_callbacks()
+    assert sent and call.result().m_hRequest == 5

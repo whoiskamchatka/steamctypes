@@ -34,6 +34,11 @@ class Interface:
     def _call_async(self, function: str, struct: type[T], *args: object) -> CallResult[T]:
         return self._dispatcher.async_call(function, struct, self._this, *args)
 
+    def _call_async_into(
+        self, function: str, struct: type[T], handle: ctypes.c_ulonglong, *args: object
+    ) -> tuple[Any, CallResult[T]]:
+        return self._dispatcher.async_call_into(function, struct, handle, self._this, *args)
+
 
 class Interfaces:
     """The interface objects of a session. The generated subclass names them."""

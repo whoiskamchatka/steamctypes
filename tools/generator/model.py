@@ -119,6 +119,8 @@ class Param:
     size: str | None = None  # for a sized role: the parameter or constant giving the size
     # For an output: the integer output parameter, or "return", that says how much was written.
     count: str | None = None
+    # For a SteamAPICall_t written through the pointer: the struct its call result delivers.
+    call_result: str | None = None
 
 
 @dataclass(frozen=True)

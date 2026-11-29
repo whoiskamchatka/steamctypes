@@ -3679,23 +3679,31 @@ class ISteamHTTP(_raw.Interface):
         )
         return _result
 
-    def SendHTTPRequest(self, hRequest: int) -> tuple[bool, int]:
+    def SendHTTPRequest(
+        self, hRequest: int
+    ) -> tuple[bool, CallResult[structs.HTTPRequestCompleted_t]]:
         _pCallHandle = typedefs.SteamAPICall_t()
-        _result = self._call(
+        _result, _call = self._call_async_into(
             "SteamAPI_ISteamHTTP_SendHTTPRequest",
+            structs.HTTPRequestCompleted_t,
+            _pCallHandle,
             _raw.integer(hRequest, 32, False, "hRequest"),
             _pCallHandle,
         )
-        return _result, _pCallHandle.value
+        return _result, _call
 
-    def SendHTTPRequestAndStreamResponse(self, hRequest: int) -> tuple[bool, int]:
+    def SendHTTPRequestAndStreamResponse(
+        self, hRequest: int
+    ) -> tuple[bool, CallResult[structs.HTTPRequestCompleted_t]]:
         _pCallHandle = typedefs.SteamAPICall_t()
-        _result = self._call(
+        _result, _call = self._call_async_into(
             "SteamAPI_ISteamHTTP_SendHTTPRequestAndStreamResponse",
+            structs.HTTPRequestCompleted_t,
+            _pCallHandle,
             _raw.integer(hRequest, 32, False, "hRequest"),
             _pCallHandle,
         )
-        return _result, _pCallHandle.value
+        return _result, _call
 
     def DeferHTTPRequest(self, hRequest: int) -> bool:
         _result = self._call(

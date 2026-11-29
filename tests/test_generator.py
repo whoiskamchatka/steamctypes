@@ -261,3 +261,8 @@ def test_unclear_pointers_need_an_override() -> None:
     ]
     with pytest.raises(OverrideError, match=r"pBGRA\): followed by nPitch, which is not named"):
         _roles(pitched)
+    # A call handle written through a pointer is only usable with the struct it delivers.
+    handles = [{"paramname": "pCall", "paramtype": "SteamAPICall_t *"}]
+    with pytest.raises(OverrideError, match=r"Steam writes a SteamAPICall_t through it"):
+        _roles(handles)
+    assert _roles(handles, {"pCall": {"result": "WidgetsCounted_t"}}) == {"pCall": (Role.OUT, None)}
