@@ -210,5 +210,14 @@ def test_interface_methods_convert_arguments_and_outputs(
     assert widgets.Sum([1, 2, 3]) == 6
     with pytest.raises(ValueError, match="pValues must be an unsigned 32-bit integer"):
         widgets.Sum([2**32])
+
+    class Huge(list[int]):
+        """As long as a 4 GiB buffer, without the memory."""
+
+        def __len__(self) -> int:
+            return 2**32
+
+    with pytest.raises(ValueError, match="cValues must be an unsigned 32-bit integer"):
+        widgets.Sum(Huge())
     distance, widget = widgets.Locate()
     assert (distance, widget.a) == (2.5, 9)

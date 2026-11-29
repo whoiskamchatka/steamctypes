@@ -513,7 +513,11 @@ class _MethodWriter:
         local = f"_{name}"
         if param.role is Role.SIZE:
             counted = [identifier(p.name) for p in self.function.params if p.size == param.name]
-            self.prepare.append(f'{local} = _raw.length("{param.name}", {", ".join(counted)})')
+            length = f'_raw.length("{param.name}", {", ".join(counted)})'
+            # A buffer over 2 or 4 GiB would otherwise reach Steam with a truncated size.
+            self.prepare.append(
+                f"{local} = {self.checked(length, self.scalar(param.type), param.name)}"
+            )
             return
         if param.role is Role.CAPACITY:
             value = self.checked(name, self.scalar(param.type), param.name)
