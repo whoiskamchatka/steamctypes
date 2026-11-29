@@ -428,14 +428,19 @@ class _Scalar:
 
 
 class _MethodWriter:
-    """The Python source of one interface method."""
+    """The Python source of one interface or struct method. A struct method takes the struct first,
+    as this, annotated with the given type.
+    """
 
-    def __init__(self, api: Api, refs: _Refs, interface: str, function: Function) -> None:
-        prefix = f"SteamAPI_{interface}_"
+    def __init__(
+        self, api: Api, refs: _Refs, owner: str, function: Function, this: str | None = None
+    ) -> None:
+        prefix = f"SteamAPI_{owner}_"
         if not function.flat_name.startswith(prefix):
             raise EmitError(f"{function.flat_name} does not start with {prefix}")
         self.typedefs = {t.name: t.type for t in api.typedefs}
         self.structs = {s.qualified_name: s for s in api.structs}
+        self.interfaces = {i.name for i in api.interfaces if not i.unsupported}
         self.refs = refs
         self.function = function
         self.where = function.flat_name
@@ -445,15 +450,17 @@ class _MethodWriter:
         names = [identifier(p.name) for p in function.params]
         if shadowed := sorted(set(names) & _METHOD_NAMES):
             raise EmitError(f"{self.where}: parameters shadow {', '.join(shadowed)}")
+        if this is not None:
+            _check_unique([*names, "this"], f"parameters of {self.where}")
         # Each parameter's local is its name after an underscore, so the result takes another
         # name when a parameter is called result, as in GetLocalPingLocation.
         self.result = "_returned" if "result" in names else "_result"
         _check_unique(
             [*(f"_{n}" for n in names), self.result, "_call", "_raw"], f"locals of {self.where}"
         )
-        self.signature: list[str] = []
+        self.signature = [] if this is None else [f"this: {this}"]
         self.prepare: list[str] = []
-        self.args: list[str] = []
+        self.args = [] if this is None else ["this"]
         self.outputs: list[tuple[str, str]] = []  # expression and annotation
         self.uses: set[str] = set()  # names the module imports when a method uses them
 
@@ -644,13 +651,17 @@ class _MethodWriter:
         if returns == Primitive("void"):
             return None
         resolved = self.resolve(returns)
-        if (
-            isinstance(resolved, Pointer)
-            and isinstance(resolved.target, Named)
-            and resolved.target.kind is NamedKind.STRUCT
-        ):
-            struct = f"structs.{identifier(resolved.target.name)}"
-            return f"_raw.contents({self.result})", f"{struct} | None"
+        if isinstance(resolved, Pointer) and isinstance(resolved.target, Named):
+            target = resolved.target
+            if target.kind is NamedKind.STRUCT:
+                struct = f"structs.{identifier(target.name)}"
+                return f"_raw.contents({self.result})", f"{struct} | None"
+            if target.kind is NamedKind.INTERFACE:
+                if target.name not in self.interfaces:
+                    raise EmitError(f"{self.where}: returns {target.name}, which has no class")
+                cls = identifier(target.name)
+                # Quoted: the class may come later in the module.
+                return f"self._object({cls}, {self.result})", f'"{cls} | None"'
         scalar = self.scalar(returns)
         if scalar.steam_id:
             return f"SteamID({self.result})", scalar.annotation
@@ -771,11 +782,20 @@ def _interfaces_module(api: Api, constants: Mapping[str, int]) -> str:
     lines: list[str] = []
     uses: set[str] = set()
     supported = [i for i in api.interfaces if not i.unsupported]
-    _check_unique((identifier(i.name) for i in supported), "interface classes")
     for interface in supported:
         writers = [_MethodWriter(api, refs, interface.name, m) for m in interface.methods]
         _check_unique((w.name for w in writers), f"methods of {interface.name}")
         lines += [f"class {identifier(interface.name)}(_raw.Interface):", "    __slots__ = ()", ""]
+        for writer in writers:
+            lines += writer.source()
+            uses |= writer.uses
+        lines.append("")
+    with_methods = [s for s in api.structs if s.methods]
+    for struct in with_methods:
+        name = identifier(struct.qualified_name)
+        writers = [_MethodWriter(api, refs, name, m, f"structs.{name}") for m in struct.methods]
+        _check_unique((w.name for w in writers), f"methods of {struct.qualified_name}")
+        lines += [f"class {name}Methods(_raw.Functions):", "    __slots__ = ()", ""]
         for writer in writers:
             lines += writer.source()
             uses |= writer.uses
@@ -786,15 +806,24 @@ def _interfaces_module(api: Api, constants: Mapping[str, int]) -> str:
         for a in i.accessors
         if a.kind in (AccessorKind.USER, AccessorKind.GLOBAL)
     ]
+    struct_names = [identifier(s.qualified_name) for s in with_methods]
+    classes = [
+        *(identifier(i.name) for i in supported),
+        *(f"{name}Methods" for name in struct_names),
+    ]
+    _check_unique(classes, "interface classes")
+    _check_unique([*(name for name, _ in accessors), *struct_names], "attributes of UserInterfaces")
     lines += [
-        "# The interfaces a user session reaches through their accessors.",
+        "# The interfaces a user session reaches through their accessors, and the methods of",
+        "# structs by the struct's name.",
         "class UserInterfaces(_raw.Interfaces):",
         "    __slots__ = ()",
         "",
         *(f'    {name} = _raw.Accessor({name}, "{flat}")' for name, flat in accessors),
+        *(f"    {name} = _raw.StructFunctions({name}Methods)" for name in struct_names),
         "",
     ]
-    lines += _exports([*(identifier(i.name) for i in supported), "UserInterfaces"])
+    lines += _exports([*classes, "UserInterfaces"])
     imports = ["import ctypes"] if "ctypes" in uses else []
     imports += ["from collections.abc import Sequence"] if "Sequence" in uses else []
     imports += ["", "from steamctypes import _raw"] if imports else ["from steamctypes import _raw"]

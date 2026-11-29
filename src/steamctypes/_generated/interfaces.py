@@ -46,23 +46,27 @@ class ISteamClient(_raw.Interface):
             _raw.integer(hUser, 32, True, "hUser"),
         )
 
-    def GetISteamUser(self, hSteamUser: int, hSteamPipe: int, pchVersion: str) -> int | None:
+    def GetISteamUser(
+        self, hSteamUser: int, hSteamPipe: int, pchVersion: str
+    ) -> "ISteamUser | None":
         _result = self._call(
             "SteamAPI_ISteamClient_GetISteamUser",
             _raw.integer(hSteamUser, 32, True, "hSteamUser"),
             _raw.integer(hSteamPipe, 32, True, "hSteamPipe"),
             _raw.string(pchVersion, "pchVersion"),
         )
-        return _result
+        return self._object(ISteamUser, _result)
 
-    def GetISteamGameServer(self, hSteamUser: int, hSteamPipe: int, pchVersion: str) -> int | None:
+    def GetISteamGameServer(
+        self, hSteamUser: int, hSteamPipe: int, pchVersion: str
+    ) -> "ISteamGameServer | None":
         _result = self._call(
             "SteamAPI_ISteamClient_GetISteamGameServer",
             _raw.integer(hSteamUser, 32, True, "hSteamUser"),
             _raw.integer(hSteamPipe, 32, True, "hSteamPipe"),
             _raw.string(pchVersion, "pchVersion"),
         )
-        return _result
+        return self._object(ISteamGameServer, _result)
 
     def SetLocalIPBinding(self, unIP: structs.SteamIPAddress_t, usPort: int) -> None:
         self._call(
@@ -71,42 +75,46 @@ class ISteamClient(_raw.Interface):
             _raw.integer(usPort, 16, False, "usPort"),
         )
 
-    def GetISteamFriends(self, hSteamUser: int, hSteamPipe: int, pchVersion: str) -> int | None:
+    def GetISteamFriends(
+        self, hSteamUser: int, hSteamPipe: int, pchVersion: str
+    ) -> "ISteamFriends | None":
         _result = self._call(
             "SteamAPI_ISteamClient_GetISteamFriends",
             _raw.integer(hSteamUser, 32, True, "hSteamUser"),
             _raw.integer(hSteamPipe, 32, True, "hSteamPipe"),
             _raw.string(pchVersion, "pchVersion"),
         )
-        return _result
+        return self._object(ISteamFriends, _result)
 
-    def GetISteamUtils(self, hSteamPipe: int, pchVersion: str) -> int | None:
+    def GetISteamUtils(self, hSteamPipe: int, pchVersion: str) -> "ISteamUtils | None":
         _result = self._call(
             "SteamAPI_ISteamClient_GetISteamUtils",
             _raw.integer(hSteamPipe, 32, True, "hSteamPipe"),
             _raw.string(pchVersion, "pchVersion"),
         )
-        return _result
+        return self._object(ISteamUtils, _result)
 
-    def GetISteamMatchmaking(self, hSteamUser: int, hSteamPipe: int, pchVersion: str) -> int | None:
+    def GetISteamMatchmaking(
+        self, hSteamUser: int, hSteamPipe: int, pchVersion: str
+    ) -> "ISteamMatchmaking | None":
         _result = self._call(
             "SteamAPI_ISteamClient_GetISteamMatchmaking",
             _raw.integer(hSteamUser, 32, True, "hSteamUser"),
             _raw.integer(hSteamPipe, 32, True, "hSteamPipe"),
             _raw.string(pchVersion, "pchVersion"),
         )
-        return _result
+        return self._object(ISteamMatchmaking, _result)
 
     def GetISteamMatchmakingServers(
         self, hSteamUser: int, hSteamPipe: int, pchVersion: str
-    ) -> int | None:
+    ) -> "ISteamMatchmakingServers | None":
         _result = self._call(
             "SteamAPI_ISteamClient_GetISteamMatchmakingServers",
             _raw.integer(hSteamUser, 32, True, "hSteamUser"),
             _raw.integer(hSteamPipe, 32, True, "hSteamPipe"),
             _raw.string(pchVersion, "pchVersion"),
         )
-        return _result
+        return self._object(ISteamMatchmakingServers, _result)
 
     def GetISteamGenericInterface(
         self, hSteamUser: int, hSteamPipe: int, pchVersion: str
@@ -119,63 +127,71 @@ class ISteamClient(_raw.Interface):
         )
         return _result
 
-    def GetISteamUserStats(self, hSteamUser: int, hSteamPipe: int, pchVersion: str) -> int | None:
+    def GetISteamUserStats(
+        self, hSteamUser: int, hSteamPipe: int, pchVersion: str
+    ) -> "ISteamUserStats | None":
         _result = self._call(
             "SteamAPI_ISteamClient_GetISteamUserStats",
             _raw.integer(hSteamUser, 32, True, "hSteamUser"),
             _raw.integer(hSteamPipe, 32, True, "hSteamPipe"),
             _raw.string(pchVersion, "pchVersion"),
         )
-        return _result
+        return self._object(ISteamUserStats, _result)
 
     def GetISteamGameServerStats(
         self, hSteamuser: int, hSteamPipe: int, pchVersion: str
-    ) -> int | None:
+    ) -> "ISteamGameServerStats | None":
         _result = self._call(
             "SteamAPI_ISteamClient_GetISteamGameServerStats",
             _raw.integer(hSteamuser, 32, True, "hSteamuser"),
             _raw.integer(hSteamPipe, 32, True, "hSteamPipe"),
             _raw.string(pchVersion, "pchVersion"),
         )
-        return _result
+        return self._object(ISteamGameServerStats, _result)
 
-    def GetISteamApps(self, hSteamUser: int, hSteamPipe: int, pchVersion: str) -> int | None:
+    def GetISteamApps(
+        self, hSteamUser: int, hSteamPipe: int, pchVersion: str
+    ) -> "ISteamApps | None":
         _result = self._call(
             "SteamAPI_ISteamClient_GetISteamApps",
             _raw.integer(hSteamUser, 32, True, "hSteamUser"),
             _raw.integer(hSteamPipe, 32, True, "hSteamPipe"),
             _raw.string(pchVersion, "pchVersion"),
         )
-        return _result
+        return self._object(ISteamApps, _result)
 
-    def GetISteamNetworking(self, hSteamUser: int, hSteamPipe: int, pchVersion: str) -> int | None:
+    def GetISteamNetworking(
+        self, hSteamUser: int, hSteamPipe: int, pchVersion: str
+    ) -> "ISteamNetworking | None":
         _result = self._call(
             "SteamAPI_ISteamClient_GetISteamNetworking",
             _raw.integer(hSteamUser, 32, True, "hSteamUser"),
             _raw.integer(hSteamPipe, 32, True, "hSteamPipe"),
             _raw.string(pchVersion, "pchVersion"),
         )
-        return _result
+        return self._object(ISteamNetworking, _result)
 
     def GetISteamRemoteStorage(
         self, hSteamuser: int, hSteamPipe: int, pchVersion: str
-    ) -> int | None:
+    ) -> "ISteamRemoteStorage | None":
         _result = self._call(
             "SteamAPI_ISteamClient_GetISteamRemoteStorage",
             _raw.integer(hSteamuser, 32, True, "hSteamuser"),
             _raw.integer(hSteamPipe, 32, True, "hSteamPipe"),
             _raw.string(pchVersion, "pchVersion"),
         )
-        return _result
+        return self._object(ISteamRemoteStorage, _result)
 
-    def GetISteamScreenshots(self, hSteamuser: int, hSteamPipe: int, pchVersion: str) -> int | None:
+    def GetISteamScreenshots(
+        self, hSteamuser: int, hSteamPipe: int, pchVersion: str
+    ) -> "ISteamScreenshots | None":
         _result = self._call(
             "SteamAPI_ISteamClient_GetISteamScreenshots",
             _raw.integer(hSteamuser, 32, True, "hSteamuser"),
             _raw.integer(hSteamPipe, 32, True, "hSteamPipe"),
             _raw.string(pchVersion, "pchVersion"),
         )
-        return _result
+        return self._object(ISteamScreenshots, _result)
 
     def GetIPCCallCount(self) -> int:
         _result = self._call("SteamAPI_ISteamClient_GetIPCCallCount")
@@ -188,106 +204,124 @@ class ISteamClient(_raw.Interface):
         _result = self._call("SteamAPI_ISteamClient_BShutdownIfAllPipesClosed")
         return _result
 
-    def GetISteamHTTP(self, hSteamuser: int, hSteamPipe: int, pchVersion: str) -> int | None:
+    def GetISteamHTTP(
+        self, hSteamuser: int, hSteamPipe: int, pchVersion: str
+    ) -> "ISteamHTTP | None":
         _result = self._call(
             "SteamAPI_ISteamClient_GetISteamHTTP",
             _raw.integer(hSteamuser, 32, True, "hSteamuser"),
             _raw.integer(hSteamPipe, 32, True, "hSteamPipe"),
             _raw.string(pchVersion, "pchVersion"),
         )
-        return _result
+        return self._object(ISteamHTTP, _result)
 
-    def GetISteamController(self, hSteamUser: int, hSteamPipe: int, pchVersion: str) -> int | None:
+    def GetISteamController(
+        self, hSteamUser: int, hSteamPipe: int, pchVersion: str
+    ) -> "ISteamController | None":
         _result = self._call(
             "SteamAPI_ISteamClient_GetISteamController",
             _raw.integer(hSteamUser, 32, True, "hSteamUser"),
             _raw.integer(hSteamPipe, 32, True, "hSteamPipe"),
             _raw.string(pchVersion, "pchVersion"),
         )
-        return _result
+        return self._object(ISteamController, _result)
 
-    def GetISteamUGC(self, hSteamUser: int, hSteamPipe: int, pchVersion: str) -> int | None:
+    def GetISteamUGC(self, hSteamUser: int, hSteamPipe: int, pchVersion: str) -> "ISteamUGC | None":
         _result = self._call(
             "SteamAPI_ISteamClient_GetISteamUGC",
             _raw.integer(hSteamUser, 32, True, "hSteamUser"),
             _raw.integer(hSteamPipe, 32, True, "hSteamPipe"),
             _raw.string(pchVersion, "pchVersion"),
         )
-        return _result
+        return self._object(ISteamUGC, _result)
 
-    def GetISteamMusic(self, hSteamuser: int, hSteamPipe: int, pchVersion: str) -> int | None:
+    def GetISteamMusic(
+        self, hSteamuser: int, hSteamPipe: int, pchVersion: str
+    ) -> "ISteamMusic | None":
         _result = self._call(
             "SteamAPI_ISteamClient_GetISteamMusic",
             _raw.integer(hSteamuser, 32, True, "hSteamuser"),
             _raw.integer(hSteamPipe, 32, True, "hSteamPipe"),
             _raw.string(pchVersion, "pchVersion"),
         )
-        return _result
+        return self._object(ISteamMusic, _result)
 
-    def GetISteamHTMLSurface(self, hSteamuser: int, hSteamPipe: int, pchVersion: str) -> int | None:
+    def GetISteamHTMLSurface(
+        self, hSteamuser: int, hSteamPipe: int, pchVersion: str
+    ) -> "ISteamHTMLSurface | None":
         _result = self._call(
             "SteamAPI_ISteamClient_GetISteamHTMLSurface",
             _raw.integer(hSteamuser, 32, True, "hSteamuser"),
             _raw.integer(hSteamPipe, 32, True, "hSteamPipe"),
             _raw.string(pchVersion, "pchVersion"),
         )
-        return _result
+        return self._object(ISteamHTMLSurface, _result)
 
-    def GetISteamInventory(self, hSteamuser: int, hSteamPipe: int, pchVersion: str) -> int | None:
+    def GetISteamInventory(
+        self, hSteamuser: int, hSteamPipe: int, pchVersion: str
+    ) -> "ISteamInventory | None":
         _result = self._call(
             "SteamAPI_ISteamClient_GetISteamInventory",
             _raw.integer(hSteamuser, 32, True, "hSteamuser"),
             _raw.integer(hSteamPipe, 32, True, "hSteamPipe"),
             _raw.string(pchVersion, "pchVersion"),
         )
-        return _result
+        return self._object(ISteamInventory, _result)
 
-    def GetISteamVideo(self, hSteamuser: int, hSteamPipe: int, pchVersion: str) -> int | None:
+    def GetISteamVideo(
+        self, hSteamuser: int, hSteamPipe: int, pchVersion: str
+    ) -> "ISteamVideo | None":
         _result = self._call(
             "SteamAPI_ISteamClient_GetISteamVideo",
             _raw.integer(hSteamuser, 32, True, "hSteamuser"),
             _raw.integer(hSteamPipe, 32, True, "hSteamPipe"),
             _raw.string(pchVersion, "pchVersion"),
         )
-        return _result
+        return self._object(ISteamVideo, _result)
 
     def GetISteamParentalSettings(
         self, hSteamuser: int, hSteamPipe: int, pchVersion: str
-    ) -> int | None:
+    ) -> "ISteamParentalSettings | None":
         _result = self._call(
             "SteamAPI_ISteamClient_GetISteamParentalSettings",
             _raw.integer(hSteamuser, 32, True, "hSteamuser"),
             _raw.integer(hSteamPipe, 32, True, "hSteamPipe"),
             _raw.string(pchVersion, "pchVersion"),
         )
-        return _result
+        return self._object(ISteamParentalSettings, _result)
 
-    def GetISteamInput(self, hSteamUser: int, hSteamPipe: int, pchVersion: str) -> int | None:
+    def GetISteamInput(
+        self, hSteamUser: int, hSteamPipe: int, pchVersion: str
+    ) -> "ISteamInput | None":
         _result = self._call(
             "SteamAPI_ISteamClient_GetISteamInput",
             _raw.integer(hSteamUser, 32, True, "hSteamUser"),
             _raw.integer(hSteamPipe, 32, True, "hSteamPipe"),
             _raw.string(pchVersion, "pchVersion"),
         )
-        return _result
+        return self._object(ISteamInput, _result)
 
-    def GetISteamParties(self, hSteamUser: int, hSteamPipe: int, pchVersion: str) -> int | None:
+    def GetISteamParties(
+        self, hSteamUser: int, hSteamPipe: int, pchVersion: str
+    ) -> "ISteamParties | None":
         _result = self._call(
             "SteamAPI_ISteamClient_GetISteamParties",
             _raw.integer(hSteamUser, 32, True, "hSteamUser"),
             _raw.integer(hSteamPipe, 32, True, "hSteamPipe"),
             _raw.string(pchVersion, "pchVersion"),
         )
-        return _result
+        return self._object(ISteamParties, _result)
 
-    def GetISteamRemotePlay(self, hSteamUser: int, hSteamPipe: int, pchVersion: str) -> int | None:
+    def GetISteamRemotePlay(
+        self, hSteamUser: int, hSteamPipe: int, pchVersion: str
+    ) -> "ISteamRemotePlay | None":
         _result = self._call(
             "SteamAPI_ISteamClient_GetISteamRemotePlay",
             _raw.integer(hSteamUser, 32, True, "hSteamUser"),
             _raw.integer(hSteamPipe, 32, True, "hSteamPipe"),
             _raw.string(pchVersion, "pchVersion"),
         )
-        return _result
+        return self._object(ISteamRemotePlay, _result)
 
 
 class ISteamUser(_raw.Interface):
@@ -7291,12 +7325,12 @@ class ISteamNetworkingSockets(_raw.Interface):
         )
         return _result, _pOutAddr
 
-    def CreateFakeUDPPort(self, idxFakeServerPort: int) -> int | None:
+    def CreateFakeUDPPort(self, idxFakeServerPort: int) -> "ISteamNetworkingFakeUDPPort | None":
         _result = self._call(
             "SteamAPI_ISteamNetworkingSockets_CreateFakeUDPPort",
             _raw.integer(idxFakeServerPort, 32, True, "idxFakeServerPort"),
         )
-        return _result
+        return self._object(ISteamNetworkingFakeUDPPort, _result)
 
 
 class ISteamNetworkingUtils(_raw.Interface):
@@ -8019,7 +8053,385 @@ class ISteamNetworkingFakeUDPPort(_raw.Interface):
         self._call("SteamAPI_ISteamNetworkingFakeUDPPort_ScheduleCleanup", remoteAddress)
 
 
-# The interfaces a user session reaches through their accessors.
+class SteamIPAddress_tMethods(_raw.Functions):
+    __slots__ = ()
+
+    def IsSet(self, this: structs.SteamIPAddress_t) -> bool:
+        _result = self._call("SteamAPI_SteamIPAddress_t_IsSet", this)
+        return _result
+
+
+class MatchMakingKeyValuePair_tMethods(_raw.Functions):
+    __slots__ = ()
+
+    def Construct(self, this: structs.MatchMakingKeyValuePair_t) -> None:
+        self._call("SteamAPI_MatchMakingKeyValuePair_t_Construct", this)
+
+
+class servernetadr_tMethods(_raw.Functions):
+    __slots__ = ()
+
+    def Construct(self, this: structs.servernetadr_t) -> None:
+        self._call("SteamAPI_servernetadr_t_Construct", this)
+
+    def Init(
+        self, this: structs.servernetadr_t, ip: int, usQueryPort: int, usConnectionPort: int
+    ) -> None:
+        self._call(
+            "SteamAPI_servernetadr_t_Init",
+            this,
+            _raw.integer(ip, 32, False, "ip"),
+            _raw.integer(usQueryPort, 16, False, "usQueryPort"),
+            _raw.integer(usConnectionPort, 16, False, "usConnectionPort"),
+        )
+
+    def GetQueryPort(self, this: structs.servernetadr_t) -> int:
+        _result = self._call("SteamAPI_servernetadr_t_GetQueryPort", this)
+        return _result
+
+    def SetQueryPort(self, this: structs.servernetadr_t, usPort: int) -> None:
+        self._call(
+            "SteamAPI_servernetadr_t_SetQueryPort", this, _raw.integer(usPort, 16, False, "usPort")
+        )
+
+    def GetConnectionPort(self, this: structs.servernetadr_t) -> int:
+        _result = self._call("SteamAPI_servernetadr_t_GetConnectionPort", this)
+        return _result
+
+    def SetConnectionPort(self, this: structs.servernetadr_t, usPort: int) -> None:
+        self._call(
+            "SteamAPI_servernetadr_t_SetConnectionPort",
+            this,
+            _raw.integer(usPort, 16, False, "usPort"),
+        )
+
+    def GetIP(self, this: structs.servernetadr_t) -> int:
+        _result = self._call("SteamAPI_servernetadr_t_GetIP", this)
+        return _result
+
+    def SetIP(self, this: structs.servernetadr_t, unIP: int) -> None:
+        self._call("SteamAPI_servernetadr_t_SetIP", this, _raw.integer(unIP, 32, False, "unIP"))
+
+    def GetConnectionAddressString(self, this: structs.servernetadr_t) -> str:
+        _result = self._call("SteamAPI_servernetadr_t_GetConnectionAddressString", this)
+        return _raw.decode(_result)
+
+    def GetQueryAddressString(self, this: structs.servernetadr_t) -> str:
+        _result = self._call("SteamAPI_servernetadr_t_GetQueryAddressString", this)
+        return _raw.decode(_result)
+
+    def IsLessThan(self, this: structs.servernetadr_t, netadr: structs.servernetadr_t) -> bool:
+        _result = self._call("SteamAPI_servernetadr_t_IsLessThan", this, netadr)
+        return _result
+
+    def Assign(self, this: structs.servernetadr_t, that: structs.servernetadr_t) -> None:
+        self._call("SteamAPI_servernetadr_t_Assign", this, that)
+
+    def IsEqualTo(self, this: structs.servernetadr_t, rhs: structs.servernetadr_t) -> bool:
+        _result = self._call("SteamAPI_servernetadr_t_IsEqualTo", this, rhs)
+        return _result
+
+
+class gameserveritem_tMethods(_raw.Functions):
+    __slots__ = ()
+
+    def Construct(self, this: structs.gameserveritem_t) -> None:
+        self._call("SteamAPI_gameserveritem_t_Construct", this)
+
+    def GetName(self, this: structs.gameserveritem_t) -> str:
+        _result = self._call("SteamAPI_gameserveritem_t_GetName", this)
+        return _raw.decode(_result)
+
+    def SetName(self, this: structs.gameserveritem_t, pName: str) -> None:
+        self._call("SteamAPI_gameserveritem_t_SetName", this, _raw.string(pName, "pName"))
+
+    def IsEqualTo(self, this: structs.gameserveritem_t, rhs: structs.gameserveritem_t) -> bool:
+        _result = self._call("SteamAPI_gameserveritem_t_IsEqualTo", this, rhs)
+        return _result
+
+
+class SteamNetworkingIPAddrMethods(_raw.Functions):
+    __slots__ = ()
+
+    def Clear(self, this: structs.SteamNetworkingIPAddr) -> None:
+        self._call("SteamAPI_SteamNetworkingIPAddr_Clear", this)
+
+    def IsIPv6AllZeros(self, this: structs.SteamNetworkingIPAddr) -> bool:
+        _result = self._call("SteamAPI_SteamNetworkingIPAddr_IsIPv6AllZeros", this)
+        return _result
+
+    def SetIPv6(self, this: structs.SteamNetworkingIPAddr, ipv6: object, nPort: int) -> None:
+        self._call(
+            "SteamAPI_SteamNetworkingIPAddr_SetIPv6",
+            this,
+            ipv6,
+            _raw.integer(nPort, 16, False, "nPort"),
+        )
+
+    def SetIPv4(self, this: structs.SteamNetworkingIPAddr, nIP: int, nPort: int) -> None:
+        self._call(
+            "SteamAPI_SteamNetworkingIPAddr_SetIPv4",
+            this,
+            _raw.integer(nIP, 32, False, "nIP"),
+            _raw.integer(nPort, 16, False, "nPort"),
+        )
+
+    def IsIPv4(self, this: structs.SteamNetworkingIPAddr) -> bool:
+        _result = self._call("SteamAPI_SteamNetworkingIPAddr_IsIPv4", this)
+        return _result
+
+    def GetIPv4(self, this: structs.SteamNetworkingIPAddr) -> int:
+        _result = self._call("SteamAPI_SteamNetworkingIPAddr_GetIPv4", this)
+        return _result
+
+    def SetIPv6LocalHost(self, this: structs.SteamNetworkingIPAddr, nPort: int) -> None:
+        self._call(
+            "SteamAPI_SteamNetworkingIPAddr_SetIPv6LocalHost",
+            this,
+            _raw.integer(nPort, 16, False, "nPort"),
+        )
+
+    def IsLocalHost(self, this: structs.SteamNetworkingIPAddr) -> bool:
+        _result = self._call("SteamAPI_SteamNetworkingIPAddr_IsLocalHost", this)
+        return _result
+
+    def ToString(self, this: structs.SteamNetworkingIPAddr, cbBuf: int, bWithPort: bool) -> str:
+        _cbBuf = _raw.integer(cbBuf, 32, False, "cbBuf")
+        _buf = _raw.out_array(ctypes.c_char, _cbBuf)
+        self._call("SteamAPI_SteamNetworkingIPAddr_ToString", this, _buf, _cbBuf, bWithPort)
+        return _raw.text(_buf)
+
+    def ParseString(self, this: structs.SteamNetworkingIPAddr, pszStr: str) -> bool:
+        _result = self._call(
+            "SteamAPI_SteamNetworkingIPAddr_ParseString", this, _raw.string(pszStr, "pszStr")
+        )
+        return _result
+
+    def IsEqualTo(
+        self, this: structs.SteamNetworkingIPAddr, x: structs.SteamNetworkingIPAddr
+    ) -> bool:
+        _result = self._call("SteamAPI_SteamNetworkingIPAddr_IsEqualTo", this, x)
+        return _result
+
+    def GetFakeIPType(self, this: structs.SteamNetworkingIPAddr) -> int:
+        _result = self._call("SteamAPI_SteamNetworkingIPAddr_GetFakeIPType", this)
+        return _result
+
+    def IsFakeIP(self, this: structs.SteamNetworkingIPAddr) -> bool:
+        _result = self._call("SteamAPI_SteamNetworkingIPAddr_IsFakeIP", this)
+        return _result
+
+
+class SteamNetworkingIdentityMethods(_raw.Functions):
+    __slots__ = ()
+
+    def Clear(self, this: structs.SteamNetworkingIdentity) -> None:
+        self._call("SteamAPI_SteamNetworkingIdentity_Clear", this)
+
+    def IsInvalid(self, this: structs.SteamNetworkingIdentity) -> bool:
+        _result = self._call("SteamAPI_SteamNetworkingIdentity_IsInvalid", this)
+        return _result
+
+    def SetSteamID(self, this: structs.SteamNetworkingIdentity, steamID: SteamID | int) -> None:
+        self._call(
+            "SteamAPI_SteamNetworkingIdentity_SetSteamID", this, _raw.steam_id(steamID, "steamID")
+        )
+
+    def GetSteamID(self, this: structs.SteamNetworkingIdentity) -> SteamID:
+        _result = self._call("SteamAPI_SteamNetworkingIdentity_GetSteamID", this)
+        return SteamID(_result)
+
+    def SetSteamID64(self, this: structs.SteamNetworkingIdentity, steamID: int) -> None:
+        self._call(
+            "SteamAPI_SteamNetworkingIdentity_SetSteamID64",
+            this,
+            _raw.integer(steamID, 64, False, "steamID"),
+        )
+
+    def GetSteamID64(self, this: structs.SteamNetworkingIdentity) -> int:
+        _result = self._call("SteamAPI_SteamNetworkingIdentity_GetSteamID64", this)
+        return _result
+
+    def SetXboxPairwiseID(self, this: structs.SteamNetworkingIdentity, pszString: str) -> bool:
+        _result = self._call(
+            "SteamAPI_SteamNetworkingIdentity_SetXboxPairwiseID",
+            this,
+            _raw.string(pszString, "pszString"),
+        )
+        return _result
+
+    def GetXboxPairwiseID(self, this: structs.SteamNetworkingIdentity) -> str:
+        _result = self._call("SteamAPI_SteamNetworkingIdentity_GetXboxPairwiseID", this)
+        return _raw.decode(_result)
+
+    def SetPSNID(self, this: structs.SteamNetworkingIdentity, id: int) -> None:
+        self._call(
+            "SteamAPI_SteamNetworkingIdentity_SetPSNID", this, _raw.integer(id, 64, False, "id")
+        )
+
+    def GetPSNID(self, this: structs.SteamNetworkingIdentity) -> int:
+        _result = self._call("SteamAPI_SteamNetworkingIdentity_GetPSNID", this)
+        return _result
+
+    def SetIPAddr(
+        self, this: structs.SteamNetworkingIdentity, addr: structs.SteamNetworkingIPAddr
+    ) -> None:
+        self._call("SteamAPI_SteamNetworkingIdentity_SetIPAddr", this, addr)
+
+    def GetIPAddr(
+        self, this: structs.SteamNetworkingIdentity
+    ) -> structs.SteamNetworkingIPAddr | None:
+        _result = self._call("SteamAPI_SteamNetworkingIdentity_GetIPAddr", this)
+        return _raw.contents(_result)
+
+    def SetIPv4Addr(self, this: structs.SteamNetworkingIdentity, nIPv4: int, nPort: int) -> None:
+        self._call(
+            "SteamAPI_SteamNetworkingIdentity_SetIPv4Addr",
+            this,
+            _raw.integer(nIPv4, 32, False, "nIPv4"),
+            _raw.integer(nPort, 16, False, "nPort"),
+        )
+
+    def GetIPv4(self, this: structs.SteamNetworkingIdentity) -> int:
+        _result = self._call("SteamAPI_SteamNetworkingIdentity_GetIPv4", this)
+        return _result
+
+    def GetFakeIPType(self, this: structs.SteamNetworkingIdentity) -> int:
+        _result = self._call("SteamAPI_SteamNetworkingIdentity_GetFakeIPType", this)
+        return _result
+
+    def IsFakeIP(self, this: structs.SteamNetworkingIdentity) -> bool:
+        _result = self._call("SteamAPI_SteamNetworkingIdentity_IsFakeIP", this)
+        return _result
+
+    def SetLocalHost(self, this: structs.SteamNetworkingIdentity) -> None:
+        self._call("SteamAPI_SteamNetworkingIdentity_SetLocalHost", this)
+
+    def IsLocalHost(self, this: structs.SteamNetworkingIdentity) -> bool:
+        _result = self._call("SteamAPI_SteamNetworkingIdentity_IsLocalHost", this)
+        return _result
+
+    def SetGenericString(self, this: structs.SteamNetworkingIdentity, pszString: str) -> bool:
+        _result = self._call(
+            "SteamAPI_SteamNetworkingIdentity_SetGenericString",
+            this,
+            _raw.string(pszString, "pszString"),
+        )
+        return _result
+
+    def GetGenericString(self, this: structs.SteamNetworkingIdentity) -> str:
+        _result = self._call("SteamAPI_SteamNetworkingIdentity_GetGenericString", this)
+        return _raw.decode(_result)
+
+    def SetGenericBytes(self, this: structs.SteamNetworkingIdentity, data: _raw.Bytes) -> bool:
+        _data = _raw.buffer(data)
+        _cbLen = _raw.integer(_raw.length("cbLen", _data), 32, False, "cbLen")
+        _result = self._call(
+            "SteamAPI_SteamNetworkingIdentity_SetGenericBytes", this, _data, _cbLen
+        )
+        return _result
+
+    def GetGenericBytes(self, this: structs.SteamNetworkingIdentity) -> tuple[int | None, int]:
+        _cbLen = ctypes.c_int()
+        _result = self._call("SteamAPI_SteamNetworkingIdentity_GetGenericBytes", this, _cbLen)
+        return _result, _cbLen.value
+
+    def IsEqualTo(
+        self, this: structs.SteamNetworkingIdentity, x: structs.SteamNetworkingIdentity
+    ) -> bool:
+        _result = self._call("SteamAPI_SteamNetworkingIdentity_IsEqualTo", this, x)
+        return _result
+
+    def ToString(self, this: structs.SteamNetworkingIdentity, cbBuf: int) -> str:
+        _cbBuf = _raw.integer(cbBuf, 32, False, "cbBuf")
+        _buf = _raw.out_array(ctypes.c_char, _cbBuf)
+        self._call("SteamAPI_SteamNetworkingIdentity_ToString", this, _buf, _cbBuf)
+        return _raw.text(_buf)
+
+    def ParseString(self, this: structs.SteamNetworkingIdentity, pszStr: str) -> bool:
+        _result = self._call(
+            "SteamAPI_SteamNetworkingIdentity_ParseString", this, _raw.string(pszStr, "pszStr")
+        )
+        return _result
+
+
+class SteamNetworkingMessage_tMethods(_raw.Functions):
+    __slots__ = ()
+
+    def Release(self, this: structs.SteamNetworkingMessage_t) -> None:
+        self._call("SteamAPI_SteamNetworkingMessage_t_Release", this)
+
+
+class SteamNetworkingConfigValue_tMethods(_raw.Functions):
+    __slots__ = ()
+
+    def SetInt32(self, this: structs.SteamNetworkingConfigValue_t, eVal: int, data: int) -> None:
+        self._call(
+            "SteamAPI_SteamNetworkingConfigValue_t_SetInt32",
+            this,
+            _raw.integer(eVal, 32, True, "eVal"),
+            _raw.integer(data, 32, True, "data"),
+        )
+
+    def SetInt64(self, this: structs.SteamNetworkingConfigValue_t, eVal: int, data: int) -> None:
+        self._call(
+            "SteamAPI_SteamNetworkingConfigValue_t_SetInt64",
+            this,
+            _raw.integer(eVal, 32, True, "eVal"),
+            _raw.integer(data, 64, True, "data"),
+        )
+
+    def SetFloat(self, this: structs.SteamNetworkingConfigValue_t, eVal: int, data: float) -> None:
+        self._call(
+            "SteamAPI_SteamNetworkingConfigValue_t_SetFloat",
+            this,
+            _raw.integer(eVal, 32, True, "eVal"),
+            data,
+        )
+
+    def SetPtr(self, this: structs.SteamNetworkingConfigValue_t, eVal: int, data: object) -> None:
+        self._call(
+            "SteamAPI_SteamNetworkingConfigValue_t_SetPtr",
+            this,
+            _raw.integer(eVal, 32, True, "eVal"),
+            data,
+        )
+
+    def SetString(
+        self, this: structs.SteamNetworkingConfigValue_t, eVal: int, data: object
+    ) -> None:
+        self._call(
+            "SteamAPI_SteamNetworkingConfigValue_t_SetString",
+            this,
+            _raw.integer(eVal, 32, True, "eVal"),
+            data,
+        )
+
+
+class SteamDatagramHostedAddressMethods(_raw.Functions):
+    __slots__ = ()
+
+    def Clear(self, this: structs.SteamDatagramHostedAddress) -> None:
+        self._call("SteamAPI_SteamDatagramHostedAddress_Clear", this)
+
+    def GetPopID(self, this: structs.SteamDatagramHostedAddress) -> int:
+        _result = self._call("SteamAPI_SteamDatagramHostedAddress_GetPopID", this)
+        return _result
+
+    def SetDevAddress(
+        self, this: structs.SteamDatagramHostedAddress, nIP: int, nPort: int, popid: int
+    ) -> None:
+        self._call(
+            "SteamAPI_SteamDatagramHostedAddress_SetDevAddress",
+            this,
+            _raw.integer(nIP, 32, False, "nIP"),
+            _raw.integer(nPort, 16, False, "nPort"),
+            _raw.integer(popid, 32, False, "popid"),
+        )
+
+
+# The interfaces a user session reaches through their accessors, and the methods of
+# structs by the struct's name.
 class UserInterfaces(_raw.Interfaces):
     __slots__ = ()
 
@@ -8058,6 +8470,15 @@ class UserInterfaces(_raw.Interfaces):
     ISteamNetworkingUtils = _raw.Accessor(
         ISteamNetworkingUtils, "SteamAPI_SteamNetworkingUtils_SteamAPI_v004"
     )
+    SteamIPAddress_t = _raw.StructFunctions(SteamIPAddress_tMethods)
+    MatchMakingKeyValuePair_t = _raw.StructFunctions(MatchMakingKeyValuePair_tMethods)
+    servernetadr_t = _raw.StructFunctions(servernetadr_tMethods)
+    gameserveritem_t = _raw.StructFunctions(gameserveritem_tMethods)
+    SteamNetworkingIPAddr = _raw.StructFunctions(SteamNetworkingIPAddrMethods)
+    SteamNetworkingIdentity = _raw.StructFunctions(SteamNetworkingIdentityMethods)
+    SteamNetworkingMessage_t = _raw.StructFunctions(SteamNetworkingMessage_tMethods)
+    SteamNetworkingConfigValue_t = _raw.StructFunctions(SteamNetworkingConfigValue_tMethods)
+    SteamDatagramHostedAddress = _raw.StructFunctions(SteamDatagramHostedAddressMethods)
 
 
 __all__ = [
@@ -8090,5 +8511,14 @@ __all__ = [
     "ISteamUserStats",
     "ISteamUtils",
     "ISteamVideo",
+    "MatchMakingKeyValuePair_tMethods",
+    "SteamDatagramHostedAddressMethods",
+    "SteamIPAddress_tMethods",
+    "SteamNetworkingConfigValue_tMethods",
+    "SteamNetworkingIPAddrMethods",
+    "SteamNetworkingIdentityMethods",
+    "SteamNetworkingMessage_tMethods",
     "UserInterfaces",
+    "gameserveritem_tMethods",
+    "servernetadr_tMethods",
 ]
