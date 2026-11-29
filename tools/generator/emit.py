@@ -10,7 +10,7 @@ from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
-from tools.generator.ctype import named_types
+from tools.generator.ctype import INTEGER_TYPES, named_types
 from tools.generator.model import (
     Api,
     Array,
@@ -20,8 +20,10 @@ from tools.generator.model import (
     Named,
     NamedKind,
     Pack,
+    Param,
     Pointer,
     Primitive,
+    Role,
     Union,
 )
 from tools.sdk import REDIST_DIR, REPO_ROOT, Lock
@@ -386,6 +388,283 @@ def _functions_module(api: Api, constants: Mapping[str, int]) -> str:
     )
 
 
+_STEAM_ID_TYPEDEF = "uint64_steamid"
+_STEAM_ID_STRUCT = "CSteamID"
+_SIZE_ROLES = frozenset({Role.SIZE, Role.CAPACITY, Role.IN_OUT_SIZE})
+
+
+@dataclass(frozen=True)
+class _Scalar:
+    """How a C value looks in Python."""
+
+    annotation: str
+    bits: int = 0  # for an integer: the range to check
+    signed: bool = False
+    steam_id: bool = False  # a uint64_steamid or CSteamID, accepted as SteamID or int
+    text: bool = False  # a char pointer or char array, read as str
+    struct: bool = False
+
+    @property
+    def accepts(self) -> str:
+        return "SteamID | int" if self.steam_id else self.annotation
+
+
+class _MethodWriter:
+    """The Python source of one interface method."""
+
+    def __init__(self, api: Api, refs: _Refs, interface: str, function: Function) -> None:
+        prefix = f"SteamAPI_{interface}_"
+        if not function.flat_name.startswith(prefix):
+            raise EmitError(f"{function.flat_name} does not start with {prefix}")
+        self.typedefs = {t.name: t.type for t in api.typedefs}
+        self.refs = refs
+        self.function = function
+        self.where = function.flat_name
+        # The flat name tells C++ overloads apart, such as GetStatInt32 and GetStatFloat.
+        self.name = identifier(function.flat_name.removeprefix(prefix))
+        self.params = {p.name: p for p in function.params}
+        self.signature: list[str] = []
+        self.prepare: list[str] = []
+        self.args: list[str] = []
+        self.outputs: list[tuple[str, str]] = []  # expression and annotation
+        self.uses: set[str] = set()  # names the module imports when a method uses them
+
+    def resolve(self, ctype: CType) -> CType:
+        while isinstance(ctype, Named) and ctype.kind is NamedKind.TYPEDEF:
+            ctype = self.typedefs[ctype.name]
+        return ctype
+
+    def scalar(self, ctype: CType) -> _Scalar:
+        if isinstance(ctype, Named) and ctype.name in (_STEAM_ID_TYPEDEF, _STEAM_ID_STRUCT):
+            self.uses.add("SteamID")
+            return _Scalar("SteamID", steam_id=True, struct=ctype.name == _STEAM_ID_STRUCT)
+        match self.resolve(ctype):
+            case Primitive(name="bool"):
+                return _Scalar("bool")
+            case Primitive(name="float" | "double"):
+                return _Scalar("float")
+            case Primitive(name=name) if name in INTEGER_TYPES:
+                bits, signed = INTEGER_TYPES[name]
+                return _Scalar("int", bits, signed)
+            case Named(kind=NamedKind.ENUM):
+                return _Scalar("int", 32, True)
+            case Named(name=name, kind=NamedKind.STRUCT):
+                return _Scalar(f"structs.{identifier(name)}", struct=True)
+            case Pointer(target=Primitive(name="char")) | Array(element=Primitive(name="char")):
+                return _Scalar("str", text=True)
+            case Pointer():
+                return _Scalar("int | None")  # a handle or an object only Steam reads
+            case _:
+                raise EmitError(f"{self.where}: no Python form for {ctype}")
+
+    def checked(self, value: str, scalar: _Scalar, name: str) -> str:
+        if scalar.steam_id:
+            return f'_raw.steam_id({value}, "{name}")'
+        if scalar.bits:
+            return f'_raw.integer({value}, {scalar.bits}, {scalar.signed}, "{name}")'
+        return value
+
+    def read(self, value: str, scalar: _Scalar) -> str:
+        """The Python value of a ctypes object that holds a C value."""
+        if scalar.steam_id:
+            return f"SteamID({value}.m_steamid)" if scalar.struct else f"SteamID({value}.value)"
+        if scalar.text:
+            return f"_raw.decode({value}.value)"
+        return value if scalar.struct else f"{value}.value"
+
+    def target(self, param: Param) -> CType:
+        if not isinstance(param.type, Pointer):
+            raise EmitError(f"{self.where}({param.name}): a {param.role} must be a pointer")
+        return param.type.target
+
+    def capacity(self, param: Param) -> str:
+        size = param.size or ""
+        sized = self.params.get(size)
+        if sized is None:
+            return str(self.refs.length(size))
+        local = f"_{identifier(size)}"
+        return f"{local}.value" if sized.role is Role.IN_OUT_SIZE else local
+
+    def count(self, param: Param) -> str:
+        """The argument that limits an output to what Steam reports it wrote."""
+        sized = self.params.get(param.size or "")
+        if sized is not None and sized.role is Role.IN_OUT_SIZE:
+            return f", _{identifier(sized.name)}.value"
+        return ""
+
+    def size(self, param: Param) -> None:
+        name = identifier(param.name)
+        local = f"_{name}"
+        if param.role is Role.SIZE:
+            counted = [identifier(p.name) for p in self.function.params if p.size == param.name]
+            self.prepare.append(f'{local} = _raw.length("{param.name}", {", ".join(counted)})')
+            return
+        if param.role is Role.CAPACITY:
+            value = self.checked(name, self.scalar(param.type), param.name)
+            self.prepare.append(f"{local} = {value}")
+        else:
+            target = self.target(param)
+            value = self.checked(name, self.scalar(target), param.name)
+            self.prepare.append(f"{local} = {self.refs.expression(target)}({value})")
+
+    def param(self, param: Param) -> None:
+        name = identifier(param.name)
+        local = f"_{name}"
+        match param.role:
+            case Role.SIZE:
+                self.args.append(local)
+            case Role.CAPACITY:
+                self.signature.append(f"{name}: int")
+                self.args.append(local)
+            case Role.IN_OUT_SIZE:
+                self.signature.append(f"{name}: int")
+                self.args.append(local)
+                self.outputs.append((f"{local}.value", "int"))
+            case Role.VALUE:
+                scalar = self.scalar(param.type)
+                self.signature.append(f"{name}: {scalar.accepts}")
+                self.args.append(self.checked(name, scalar, param.name))
+            case Role.STRING:
+                self.signature.append(f"{name}: str")
+                self.args.append(f'_raw.string({name}, "{param.name}")')
+            case Role.STRUCT:
+                scalar = self.scalar(self.target(param))
+                reference = isinstance(param.type, Pointer) and param.type.reference
+                self.signature.append(
+                    f"{name}: {scalar.annotation}{'' if reference else ' | None'}"
+                )
+                self.args.append(name)
+            case Role.RAW:
+                self.signature.append(f"{name}: object")
+                self.args.append(name)
+            case Role.ARRAY:
+                target = self.target(param)
+                scalar = self.scalar(target)
+                element = self.checked("v", scalar, param.name)
+                if scalar.steam_id and scalar.struct:
+                    element = f"structs.{_STEAM_ID_STRUCT}({element})"
+                values = name if element == "v" else f"[{element} for v in {name}]"
+                self.uses.add("Sequence")
+                self.signature.append(f"{name}: Sequence[{scalar.accepts}]")
+                ctype = self.refs.expression(target)
+                self.prepare.append(f"{local} = _raw.array({ctype}, {values})")
+                self.args.append(local)
+            case Role.BUFFER:
+                self.signature.append(f"{name}: _raw.Bytes")
+                self.prepare.append(f"{local} = _raw.buffer({name})")
+                self.args.append(local)
+            case Role.OUT:
+                target = self.target(param)
+                self.prepare.append(f"{local} = {self.refs.expression(target)}()")
+                self.args.append(local)
+                scalar = self.scalar(target)
+                self.outputs.append((self.read(local, scalar), scalar.annotation))
+            case Role.OUT_STRING:
+                self.uses.add("ctypes")
+                capacity = self.capacity(param)
+                self.prepare.append(f"{local} = _raw.out_array(ctypes.c_char, {capacity})")
+                self.args.append(local)
+                self.outputs.append((f"_raw.text({local})", "str"))
+            case Role.OUT_ARRAY:
+                target = self.target(param)
+                scalar = self.scalar(target)
+                ctype = self.refs.expression(target)
+                self.prepare.append(f"{local} = _raw.out_array({ctype}, {self.capacity(param)})")
+                self.args.append(local)
+                elements = f"_raw.items({local}{self.count(param)})"
+                if scalar.steam_id:
+                    if not scalar.struct:
+                        raise EmitError(f"{self.where}({param.name}): Steam IDs as integers")
+                    elements = f"_raw.steam_ids({elements})"
+                self.outputs.append((elements, f"list[{scalar.annotation}]"))
+            case Role.OUT_BUFFER:
+                self.uses.add("ctypes")
+                capacity = self.capacity(param)
+                self.prepare.append(f"{local} = _raw.out_array(ctypes.c_ubyte, {capacity})")
+                self.args.append(local)
+                self.outputs.append((f"_raw.data({local}{self.count(param)})", "bytes"))
+            case None:
+                raise EmitError(f"{self.where}({param.name}): not classified")
+
+    def returned(self) -> tuple[str, str] | None:
+        """The expression and annotation of the return value, None for void."""
+        returns = self.function.returns
+        if returns == Primitive("void"):
+            return None
+        resolved = self.resolve(returns)
+        if (
+            isinstance(resolved, Pointer)
+            and isinstance(resolved.target, Named)
+            and resolved.target.kind is NamedKind.STRUCT
+        ):
+            struct = f"structs.{identifier(resolved.target.name)}"
+            return "_raw.contents(_result)", f"{struct} | None"
+        scalar = self.scalar(returns)
+        if scalar.steam_id:
+            return "SteamID(_result)", scalar.annotation
+        if scalar.text:
+            return "_raw.decode(_result)", scalar.annotation
+        return "_result", scalar.annotation
+
+    def source(self) -> list[str]:
+        function = self.function
+        for param in function.params:
+            if param.role in _SIZE_ROLES:
+                self.size(param)
+        for param in function.params:
+            self.param(param)
+        args = "".join(f", {arg}" for arg in self.args)
+        if function.call_result is not None:
+            if self.outputs:
+                raise EmitError(f"{self.where}: a call result with output parameters")
+            self.uses.add("CallResult")
+            struct = f"structs.{identifier(function.call_result)}"
+            annotation = f"CallResult[{struct}]"
+            body = [f'return self._call_async("{function.flat_name}", {struct}{args})']
+        else:
+            call = f'self._call("{function.flat_name}"{args})'
+            returned = self.returned()
+            values = ([returned] if returned else []) + self.outputs
+            if not values:
+                annotation, body = "None", [call]
+            else:
+                annotation = (
+                    values[0][1]
+                    if len(values) == 1
+                    else (f"tuple[{', '.join(a for _, a in values)}]")
+                )
+                expressions = ", ".join(e for e, _ in values)
+                body = [f"_result = {call}" if returned else call, f"return {expressions}"]
+        signature = ", ".join(["self", *self.signature])
+        return [
+            f"    def {self.name}({signature}) -> {annotation}:",
+            *(f"        {line}" for line in [*self.prepare, *body]),
+            "",
+        ]
+
+
+def _interfaces_module(api: Api, constants: Mapping[str, int]) -> str:
+    refs = _Refs("typedefs.", "structs.", constants)
+    lines: list[str] = []
+    uses: set[str] = set()
+    supported = [i for i in api.interfaces if not i.unsupported]
+    _check_unique((identifier(i.name) for i in supported), "interface classes")
+    for interface in supported:
+        writers = [_MethodWriter(api, refs, interface.name, m) for m in interface.methods]
+        _check_unique((w.name for w in writers), f"methods of {interface.name}")
+        lines += [f"class {identifier(interface.name)}(_raw.Interface):", "    __slots__ = ()", ""]
+        for writer in writers:
+            lines += writer.source()
+            uses |= writer.uses
+        lines.append("")
+    imports = ["import ctypes"] if "ctypes" in uses else []
+    imports += ["from collections.abc import Sequence"] if "Sequence" in uses else []
+    imports += ["", "from steamctypes import _raw"] if imports else ["from steamctypes import _raw"]
+    imports += ["from steamctypes._dispatch import CallResult"] if "CallResult" in uses else []
+    imports += ["from steamctypes.types import SteamID"] if "SteamID" in uses else []
+    return _module(imports, ["structs", "typedefs"], lines)
+
+
 def _format(source: str, path: Path) -> str:
     result = subprocess.run(
         [sys.executable, "-m", "ruff", "format", "--stdin-filename", str(path), "-"],
@@ -431,6 +710,7 @@ def generate(api: Api, lock: Lock) -> dict[str, str]:
         "constants.py": lambda: _constants_module(api),
         "enums.py": lambda: _enums_module(api),
         "functions.py": lambda: _functions_module(api, constants),
+        "interfaces.py": lambda: _interfaces_module(api, constants),
         "structs.py": lambda: _structs_module(api, constants),
         "typedefs.py": lambda: _typedefs_module(api, constants),
     }

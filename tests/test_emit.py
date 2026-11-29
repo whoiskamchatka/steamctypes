@@ -4,6 +4,8 @@ import os
 import subprocess
 import sys
 from pathlib import Path
+from types import SimpleNamespace
+from typing import Any
 
 import pytest
 
@@ -25,6 +27,7 @@ from tools.generator.model import (
     Param,
     Pointer,
     Primitive,
+    Role,
     Struct,
     Typedef,
     Union,
@@ -46,10 +49,32 @@ API = Api(
                     "Inspect",
                     "SteamAPI_ISteamWidgets_Inspect",
                     (
-                        Param("pchName", Pointer(Primitive("char"), const=True)),
-                        Param("pWidget", Pointer(Named("Platform_t", NamedKind.STRUCT))),
+                        Param("pchName", Pointer(Primitive("char"), const=True), role=Role.STRING),
+                        Param(
+                            "pWidget",
+                            Pointer(Named("Platform_t", NamedKind.STRUCT)),
+                            role=Role.OUT,
+                        ),
                     ),
                     Primitive("bool"),
+                ),
+                Function(
+                    "GetLabel",
+                    "SteamAPI_ISteamWidgets_GetLabel",
+                    (
+                        Param("pchLabel", Pointer(Primitive("char")), (), Role.OUT_STRING, "cch"),
+                        Param("cch", Primitive("int"), role=Role.CAPACITY),
+                    ),
+                    Primitive("void"),
+                ),
+                Function(
+                    "Sum",
+                    "SteamAPI_ISteamWidgets_Sum",
+                    (
+                        Param("pValues", Pointer(UINT32, const=True), (), Role.ARRAY, "cValues"),
+                        Param("cValues", UINT32, role=Role.SIZE),
+                    ),
+                    UINT64,
                 ),
             ),
         ),
@@ -132,3 +157,37 @@ def test_check_fails_after_a_file_is_modified(tmp_path: Path) -> None:
     with (tmp_path / "structs.py").open("a", encoding="utf-8") as f:
         f.write("# edited by hand\n")
     assert compare_files(files, tmp_path) == ["structs.py: differs"]
+
+
+def test_interface_methods_convert_arguments_and_outputs(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    write_files(generate(API, LOCK), tmp_path / "widgets_generated")
+    monkeypatch.setattr(sys, "path", [str(tmp_path), *sys.path])
+    interfaces = importlib.import_module("widgets_generated.interfaces")
+
+    def inspect(this: int, name: bytes, widget: Any) -> bool:
+        widget.a = len(name)
+        return this == 7
+
+    def get_label(this: int, label: ctypes.Array[ctypes.c_char] | None, cch: int) -> None:
+        if label is not None:
+            label.value = b"gear"[: cch - 1]
+
+    def total(this: int, values: ctypes.Array[ctypes.c_uint32], count: int) -> int:
+        return sum(values[:count])
+
+    native = {
+        "SteamAPI_ISteamWidgets_Inspect": inspect,
+        "SteamAPI_ISteamWidgets_GetLabel": get_label,
+        "SteamAPI_ISteamWidgets_Sum": total,
+    }
+    widgets = interfaces.ISteamWidgets(SimpleNamespace(native=native), 7)
+
+    found, widget = widgets.Inspect("cog")
+    assert (found, widget.a) == (True, 3)
+    assert widgets.GetLabel(3) == "ge"
+    assert widgets.GetLabel(0) == ""  # no buffer: Steam would report the size it needs
+    assert widgets.Sum([1, 2, 3]) == 6
+    with pytest.raises(ValueError, match="pValues must be an unsigned 32-bit integer"):
+        widgets.Sum([2**32])
