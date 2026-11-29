@@ -50,6 +50,7 @@ class Platform:
 PLATFORMS: Mapping[str, Platform] = {
     "win64": Platform(("x86_64-pc-windows-msvc",), "steam_api64.dll"),
     "linux64": Platform(("x86_64-unknown-linux-gnu",), "libsteam_api.so"),
+    "linuxarm64": Platform(("aarch64-unknown-linux-gnu",), "libsteam_api.so"),
     "osx": Platform(("x86_64-apple-macos11", "arm64-apple-macos11"), "libsteam_api.dylib"),
 }
 
