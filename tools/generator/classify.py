@@ -1,4 +1,4 @@
-"""Decide the role of every parameter of the interface methods.
+"""Decide the role of every parameter of the interface and struct methods.
 
 steam_api.json annotates only some pointer parameters. Rules cover the patterns whose meaning is
 clear from the C type and the parameter after it; the rest need an entry in the [params] section
@@ -334,11 +334,13 @@ class _Classifier:
 
 
 def classify_params(api: Api, overrides: Mapping[str, Any]) -> Api:
-    """The API with a role on every parameter of the supported interfaces' methods."""
+    """The API with a role on every parameter of the struct and supported interface methods."""
     classifier = _Classifier(api, overrides)
     known = {m.flat_name for i in api.interfaces if not i.unsupported for m in i.methods}
+    known |= {m.flat_name for s in api.structs for m in s.methods}
     classifier.problems += [
-        f"params.{name}: no method of a supported interface" for name in overrides.keys() - known
+        f"params.{name}: no method of a struct or supported interface"
+        for name in overrides.keys() - known
     ]
     interfaces = tuple(
         interface
@@ -346,9 +348,13 @@ def classify_params(api: Api, overrides: Mapping[str, Any]) -> Api:
         else replace(interface, methods=tuple(map(classifier.method, interface.methods)))
         for interface in api.interfaces
     )
+    structs = tuple(
+        replace(struct, methods=tuple(map(classifier.method, struct.methods)))
+        for struct in api.structs
+    )
     if classifier.problems:
         raise OverrideError(
             f"{len(classifier.problems)} parameters cannot be classified:\n  "
             + "\n  ".join(classifier.problems)
         )
-    return replace(api, interfaces=interfaces)
+    return replace(api, interfaces=interfaces, structs=structs)

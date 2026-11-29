@@ -14,6 +14,7 @@ from steamctypes.structs import (
     CSteamID,
     HTTPRequestCompleted_t,
     SteamItemDetails_t,
+    SteamNetworkingMessage_t,
     SteamPartyBeaconLocation_t,
 )
 from tests.fake_steam import FakeSteamLibrary
@@ -206,3 +207,37 @@ def test_call_handles_written_through_a_pointer_become_call_results(
     fake.complete_call(99, HTTPRequestCompleted_t(m_hRequest=5, m_bRequestSuccessful=True))
     steam.run_callbacks()
     assert sent and call.result().m_hRequest == 5
+
+
+def test_messages_from_a_returned_interface_can_be_released(
+    steam: Steam, fake: FakeSteamLibrary
+) -> None:
+    message = SteamNetworkingMessage_t()
+    released: list[int] = []
+
+    def receive(
+        this: int, out: "_Pointer[_Pointer[SteamNetworkingMessage_t]]", capacity: int
+    ) -> int:
+        assert this == 0xFA4E
+        out[0] = ctypes.pointer(message)
+        return 1
+
+    def create_port(this: int, index: int) -> int:
+        return 0xFA4E if index == 0 else 0
+
+    def release(this: "_Pointer[SteamNetworkingMessage_t]") -> None:
+        released.append(ctypes.addressof(this.contents))
+
+    fake.define(accessor("ISteamNetworkingSockets"), lambda: 0xF00D)
+    fake.define("SteamAPI_ISteamNetworkingSockets_CreateFakeUDPPort", create_port)
+    fake.define("SteamAPI_ISteamNetworkingFakeUDPPort_ReceiveMessages", receive)
+    fake.define("SteamAPI_SteamNetworkingMessage_t_Release", release)
+
+    sockets = steam.raw.ISteamNetworkingSockets
+    assert sockets.CreateFakeUDPPort(1) is None
+    port = sockets.CreateFakeUDPPort(0)
+    assert port is not None
+    messages = (ctypes.POINTER(SteamNetworkingMessage_t) * 4)()
+    assert port.ReceiveMessages(messages, len(messages)) == 1
+    steam.raw.SteamNetworkingMessage_t.Release(messages[0].contents)
+    assert released == [ctypes.addressof(message)]

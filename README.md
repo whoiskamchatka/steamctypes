@@ -56,6 +56,10 @@ are converted both ways:
   and `bytes`. Their counts are filled in, and outputs stop at the length Steam reports.
 - Integers are checked against their C type instead of being truncated.
 - Methods that return a call result return a `CallResult`.
+- Methods that return an interface, such as `CreateFakeUDPPort`, return its interface object.
+
+The methods of structs are under the struct's name and take the struct first, for example
+`steam.raw.SteamNetworkingMessage_t.Release(message)`.
 
 Structs, enums, constants and the interface classes live in `steamctypes.structs`,
 `steamctypes.enums`, `steamctypes.constants` and `steamctypes.interfaces`.

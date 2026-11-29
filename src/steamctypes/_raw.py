@@ -13,23 +13,40 @@ from steamctypes.types import SteamID
 
 T = TypeVar("T", bound=ctypes.Structure)
 InterfaceT = TypeVar("InterfaceT", bound="Interface")
+FunctionsT = TypeVar("FunctionsT", bound="Functions")
 Bytes = bytes | bytearray | memoryview
 # Where ctypes and the steam_api library disagree on how some small structs are passed by value.
 _SYSV_X86_64 = sys.platform != "win32" and platform.machine().lower() in ("x86_64", "amd64")
 
 
-class Interface:
-    """An interface object of the session. The generated subclasses add its methods."""
+class Functions:
+    """Flat functions of the session. The generated subclasses for structs add their methods."""
 
-    __slots__ = ("_dispatcher", "_this")
+    __slots__ = ("_dispatcher",)
 
-    def __init__(self, dispatcher: Dispatcher, this: int) -> None:
+    def __init__(self, dispatcher: Dispatcher) -> None:
         self._dispatcher = dispatcher
-        self._this = this
 
     def _call(self, function: str, *args: object) -> Any:
         with self._dispatcher.calling():
-            return self._dispatcher.native[function](self._this, *args)
+            return self._dispatcher.native[function](*args)
+
+    def _object(self, cls: type[InterfaceT], this: int | None) -> InterfaceT | None:
+        """The interface object a method returns, or None for NULL."""
+        return cls(self._dispatcher, this) if this else None
+
+
+class Interface(Functions):
+    """An interface object of the session. The generated subclasses add its methods."""
+
+    __slots__ = ("_this",)
+
+    def __init__(self, dispatcher: Dispatcher, this: int) -> None:
+        super().__init__(dispatcher)
+        self._this = this
+
+    def _call(self, function: str, *args: object) -> Any:
+        return super()._call(function, self._this, *args)
 
     def _call_async(self, function: str, struct: type[T], *args: object) -> CallResult[T]:
         return self._dispatcher.async_call(function, struct, self._this, *args)
@@ -73,6 +90,22 @@ class Accessor(Generic[InterfaceT]):
                 raise SteamError(f"{self.accessor} returned NULL: Steam has no {self.cls.__name__}")
             objects[self.accessor] = self.cls(dispatcher, this)
         return cast(InterfaceT, objects[self.accessor])
+
+
+class StructFunctions(Generic[FunctionsT]):
+    """An attribute of Interfaces with the methods of a struct, which take the struct first."""
+
+    def __init__(self, cls: type[FunctionsT]) -> None:
+        self.cls = cls
+
+    @overload
+    def __get__(self, interfaces: None, owner: object = None) -> Self: ...
+    @overload
+    def __get__(self, interfaces: Interfaces, owner: object = None) -> FunctionsT: ...
+    def __get__(self, interfaces: Interfaces | None, owner: object = None) -> Self | FunctionsT:
+        if interfaces is None:
+            return self
+        return self.cls(interfaces._dispatcher)  # pyright: ignore[reportPrivateUsage]
 
 
 def check_struct_passing(function: str, structs: str) -> None:

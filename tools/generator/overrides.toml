@@ -291,10 +291,10 @@ fields = [
     { name = "m_cubParam", type = "int" },
 ]
 
-# Roles of interface method parameters the rules in classify.py cannot decide, or decide wrongly
-# because the headers declare an input without const. A plain string is the role; a sized role
-# then takes its size from the next parameter. A table names the size explicitly, and the count:
-# the integer output, or "return", that says how much of an output Steam wrote.
+# Roles of interface and struct method parameters the rules in classify.py cannot decide, or
+# decide wrongly because the headers declare an input without const. A plain string is the role; a
+# sized role then takes its size from the next parameter. A table names the size explicitly, and
+# the count: the integer output, or "return", that says how much of an output Steam wrote.
 [params.SteamAPI_ISteamUser_InitiateGameConnection_DEPRECATED]
 pAuthBlob = { role = "out_buffer", count = "return" }
 
@@ -586,3 +586,11 @@ pCallHandle = { result = "HTTPRequestCompleted_t" }
 
 [params.SteamAPI_ISteamHTTP_SendHTTPRequestAndStreamResponse]
 pCallHandle = { result = "HTTPRequestCompleted_t" }
+
+# The 16 bytes of an IPv6 address, with no count: the caller passes a ctypes array.
+[params.SteamAPI_SteamNetworkingIPAddr_SetIPv6]
+ipv6 = "raw"
+
+# The config value keeps the pointer, so the caller keeps the string alive.
+[params.SteamAPI_SteamNetworkingConfigValue_t_SetString]
+data = "raw"
