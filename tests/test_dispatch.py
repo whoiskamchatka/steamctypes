@@ -56,6 +56,27 @@ def test_callbacks_reach_subscribers_before_the_free(steam: Steam, fake: FakeSte
         steam.on(GSStatsUnloaded_t)
 
 
+def test_size_warning_raised_as_an_error_keeps_the_frame_going(
+    steam: Steam, fake: FakeSteamLibrary
+) -> None:
+    received: list[int] = []
+
+    @steam.on(PersonaStateChange_t)
+    def failing(data: PersonaStateChange_t) -> None:
+        received.append(data.m_ulSteamID)
+        raise RuntimeError(f"handler failed on {data.m_ulSteamID}")
+
+    fake.post(PERSONA, persona_change(42))
+    fake.post(PERSONA, persona_change(43)[:-1])
+    fake.post(PERSONA, persona_change(44))
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", SteamWarning)
+        with pytest.raises(ExceptionGroup) as raised:
+            steam.run_callbacks()
+    errors = [type(error) for error in raised.value.exceptions]
+    assert (errors, received) == ([RuntimeError, SteamWarning, RuntimeError], [42, 44])
+
+
 def test_raising_handler_does_not_stop_the_frame(steam: Steam, fake: FakeSteamLibrary) -> None:
     calls: list[tuple[str, int]] = []
 

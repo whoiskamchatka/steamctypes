@@ -29,9 +29,9 @@ _IDS = {struct: callback_id for callback_id, struct in _STRUCTS.items()}
 _COMPLETED_ID = _IDS[SteamAPICallCompleted_t]
 _WAIT_INTERVAL = 0.01  # seconds between attempts to pump a frame in CallResult.wait()
 # Warnings point at the code that called Steam.run_callbacks() or CallResult.wait(): both reach
-# _read() through the same number of frames. A delivery runs one frame higher, in _run_frame().
-_READ_STACKLEVEL = 6
-_DELIVERY_STACKLEVEL = _READ_STACKLEVEL - 1
+# _run_frame() through the same number of frames. They are delivered like handlers, after what
+# precedes them in the frame, so a warning raised as an error joins the frame's other errors.
+_DELIVERY_STACKLEVEL = 5
 
 
 def callback_id_of(struct: type[ctypes.Structure]) -> int:
@@ -277,16 +277,18 @@ class Dispatcher:
         if struct is None:
             return False, []
         if size != ctypes.sizeof(struct):
-            if callback_id not in self._warned_ids:
-                self._warned_ids.add(callback_id)
-                warnings.warn(
-                    f"skipping callback {callback_id} ({struct.__name__}): Steam sent {size} "
-                    f"bytes, steamctypes expects {ctypes.sizeof(struct)}. The steam_api library "
-                    f"may not be from Steamworks SDK {SDK_VERSION}.",
-                    SteamWarning,
-                    stacklevel=_READ_STACKLEVEL,
-                )
-            return False, []
+            if callback_id in self._warned_ids:
+                return False, []
+            self._warned_ids.add(callback_id)
+            text = (
+                f"skipping callback {callback_id} ({struct.__name__}): Steam sent {size} "
+                f"bytes, steamctypes expects {ctypes.sizeof(struct)}. The steam_api library "
+                f"may not be from Steamworks SDK {SDK_VERSION}."
+            )
+            warn = functools.partial(
+                warnings.warn, text, SteamWarning, stacklevel=_DELIVERY_STACKLEVEL
+            )
+            return False, [warn]
         handlers = tuple(self._subscribers.get(struct, ()))
         completes_call = callback_id == _COMPLETED_ID
         if not handlers and not completes_call:
