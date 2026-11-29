@@ -57,8 +57,8 @@ are converted both ways:
 - Integers are checked against their C type instead of being truncated.
 - Methods that return a call result return a `CallResult`.
 
-Structs, enums and constants live in `steamctypes.structs`, `steamctypes.enums` and
-`steamctypes.constants`.
+Structs, enums, constants and the interface classes live in `steamctypes.structs`,
+`steamctypes.enums`, `steamctypes.constants` and `steamctypes.interfaces`.
 
 Memory stays Steam's or yours, as in C: pointer fields of a callback struct are valid only while its
 handler runs, a struct a method returns by pointer may point into memory Steam frees later, and

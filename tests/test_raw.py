@@ -9,7 +9,7 @@ import pytest
 
 from steamctypes import CallResult, Steam, SteamError, SteamID
 from steamctypes._generated.functions import ACCESSORS
-from steamctypes._generated.interfaces import UserInterfaces
+from steamctypes.interfaces import UserInterfaces
 from steamctypes.structs import (
     CSteamID,
     HTTPRequestCompleted_t,
