@@ -44,10 +44,15 @@ def export(name: str, body: Callable[..., Any], calls: list[str]) -> Callable[..
             raise raised.pop()
         return result
 
-    # In a callback, ctypes turns a char * into bytes cut at the first NUL. The body gets
-    # the address instead, to read it as C does. Callers still convert with the prototype.
-    callback_types = [ctypes.c_void_p if t is ctypes.c_char_p else t for t in argtypes]
-    function = ctypes.CFUNCTYPE(restype, *callback_types)(call)
+    # In a callback, ctypes turns a char * into bytes cut at the first NUL, and cannot return
+    # one. The body gets and returns addresses instead, as C does. Callers still convert with
+    # the prototype.
+    def address(ctype: Any) -> Any:
+        return ctypes.c_void_p if ctype is ctypes.c_char_p else ctype
+
+    callback_types = [address(t) for t in argtypes]
+    function = ctypes.CFUNCTYPE(address(restype), *callback_types)(call)
+    function.restype = restype
     function.argtypes = argtypes
     function.errcheck = errcheck
     return function
@@ -100,6 +105,10 @@ class FakeSteamLibrary:
         if name not in self.exports:
             raise AttributeError(name)
         return self.exports[name]
+
+    def define(self, name: str, body: Callable[..., Any]) -> None:
+        """Export one more function, with the prototype steamctypes uses for it."""
+        self.exports[name] = export(name, body, self.calls)
 
     def post(self, callback_id: int, payload: bytes, frames: int = 0) -> None:
         """Queue a callback for the RunFrame `frames` frames after the next one."""

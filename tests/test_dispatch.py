@@ -2,7 +2,6 @@ import ctypes
 import pickle
 import threading
 import time
-from collections.abc import Iterator
 
 import pytest
 
@@ -21,13 +20,6 @@ from tests.fake_steam import FakeSteamLibrary
 PERSONA = PersonaStateChange_t.k_iCallback
 UNKNOWN_ID = 1_040_044  # Steam sends ids like this one that are not in steam_api.json
 FIND = "SteamAPI_ISteamUserStats_FindLeaderboard"
-
-
-@pytest.fixture
-def steam(fake: FakeSteamLibrary) -> Iterator[Steam]:
-    session = Steam()
-    yield session
-    session.shutdown()
 
 
 def persona_change(steam_id: int) -> bytes:

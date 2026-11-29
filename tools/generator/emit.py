@@ -12,6 +12,7 @@ from pathlib import Path, PurePosixPath
 
 from tools.generator.ctype import INTEGER_TYPES, named_types
 from tools.generator.model import (
+    AccessorKind,
     Api,
     Array,
     CType,
@@ -657,6 +658,19 @@ def _interfaces_module(api: Api, constants: Mapping[str, int]) -> str:
             lines += writer.source()
             uses |= writer.uses
         lines.append("")
+    accessors = [
+        (identifier(i.name), a.flat_name)
+        for i in supported
+        for a in i.accessors
+        if a.kind in (AccessorKind.USER, AccessorKind.GLOBAL)
+    ]
+    lines += [
+        "# The interfaces a user session reaches through their accessors.",
+        "class UserInterfaces(_raw.Interfaces):",
+        "    __slots__ = ()",
+        "",
+        *(f'    {name} = _raw.Accessor({name}, "{flat}")' for name, flat in accessors),
+    ]
     imports = ["import ctypes"] if "ctypes" in uses else []
     imports += ["from collections.abc import Sequence"] if "Sequence" in uses else []
     imports += ["", "from steamctypes import _raw"] if imports else ["from steamctypes import _raw"]

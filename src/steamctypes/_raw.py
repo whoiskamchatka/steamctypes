@@ -3,12 +3,14 @@
 import ctypes
 import operator
 from collections.abc import Sequence, Sized
-from typing import Any, TypeVar
+from typing import Any, Generic, TypeVar, cast
 
 from steamctypes._dispatch import CallResult, Dispatcher
+from steamctypes.errors import SteamError
 from steamctypes.types import SteamID
 
 T = TypeVar("T", bound=ctypes.Structure)
+InterfaceT = TypeVar("InterfaceT", bound="Interface")
 Bytes = bytes | bytearray | memoryview
 
 
@@ -22,10 +24,42 @@ class Interface:
         self._this = this
 
     def _call(self, function: str, *args: object) -> Any:
+        if self._dispatcher.closed:
+            raise SteamError("Steam has been shut down")
         return self._dispatcher.native[function](self._this, *args)
 
     def _call_async(self, function: str, struct: type[T], *args: object) -> CallResult[T]:
         return self._dispatcher.async_call(function, struct, self._this, *args)
+
+
+class Interfaces:
+    """The interface objects of a session. The generated subclass names them."""
+
+    __slots__ = ("_dispatcher", "_objects")
+
+    def __init__(self, dispatcher: Dispatcher) -> None:
+        self._dispatcher = dispatcher
+        self._objects: dict[str, Interface] = {}
+
+
+class Accessor(Generic[InterfaceT]):
+    """An attribute of Interfaces that gets its object from the accessor on first use."""
+
+    def __init__(self, cls: type[InterfaceT], accessor: str) -> None:
+        self.cls = cls
+        self.accessor = accessor
+
+    def __get__(self, interfaces: Interfaces, owner: object = None) -> InterfaceT:
+        objects = interfaces._objects  # pyright: ignore[reportPrivateUsage]
+        if self.accessor not in objects:
+            dispatcher = interfaces._dispatcher  # pyright: ignore[reportPrivateUsage]
+            if dispatcher.closed:
+                raise SteamError("Steam has been shut down")
+            this = dispatcher.native[self.accessor]()
+            if not this:
+                raise SteamError(f"{self.accessor} returned NULL: Steam has no {self.cls.__name__}")
+            objects[self.accessor] = self.cls(dispatcher, this)
+        return cast(InterfaceT, objects[self.accessor])
 
 
 def integer(value: int, bits: int, signed: bool, name: str) -> int:

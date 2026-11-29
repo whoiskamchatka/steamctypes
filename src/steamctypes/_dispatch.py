@@ -122,6 +122,10 @@ class Dispatcher:
         self._runner: int | None = None  # the thread running a frame
         self._closed = False
 
+    @property
+    def closed(self) -> bool:
+        return self._closed
+
     def subscribe(self, struct: type[ctypes.Structure], handler: Handler) -> None:
         callback_id_of(struct)
         with self._frame_lock():

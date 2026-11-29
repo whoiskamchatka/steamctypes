@@ -11,6 +11,7 @@ from typing import Self, TypeVar
 from steamctypes._dispatch import CallResult, Dispatcher, callback_id_of
 from steamctypes._generated import INIT_INTERFACE_VERSIONS, typedefs
 from steamctypes._generated.enums import ESteamAPIInitResult
+from steamctypes._generated.interfaces import UserInterfaces
 from steamctypes._loader import find_library, load_library
 from steamctypes._native import Native, check_compatible
 from steamctypes.errors import (
@@ -72,8 +73,10 @@ class Steam:
             native["SteamAPI_ManualDispatch_Init"]()
             self._pipe: int = native["SteamAPI_GetHSteamPipe"]()
             self._user: int = native["SteamAPI_GetHSteamUser"]()
-            self._dispatcher: Dispatcher | None = Dispatcher(native, self._pipe)
-            _active, _initialized = self._dispatcher, True
+            dispatcher = Dispatcher(native, self._pipe)
+            self._dispatcher: Dispatcher | None = dispatcher
+            self._raw = UserInterfaces(dispatcher)
+            _active, _initialized = dispatcher, True
             atexit.register(self._shut_down)
 
     @property
@@ -85,6 +88,16 @@ class Steam:
     def user(self) -> int:
         """The HSteamUser handle."""
         return self._user
+
+    @property
+    def raw(self) -> UserInterfaces:
+        """The Steamworks interfaces, with the names of the flat API and Python values.
+
+        Methods return their result, then what they write through pointers. Calls made after
+        shutdown raise SteamError.
+        """
+        self._live()
+        return self._raw
 
     def run_callbacks(self) -> int:
         """Deliver queued callbacks and call results; call it every frame.
