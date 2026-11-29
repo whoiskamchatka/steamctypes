@@ -7237,8 +7237,8 @@ class ISteamNetworkingUtils(_raw.Interface):
 
     def GetLocalPingLocation(self) -> tuple[float, structs.SteamNetworkPingLocation_t]:
         _result = structs.SteamNetworkPingLocation_t()
-        _result = self._call("SteamAPI_ISteamNetworkingUtils_GetLocalPingLocation", _result)
-        return _result, _result
+        _returned = self._call("SteamAPI_ISteamNetworkingUtils_GetLocalPingLocation", _result)
+        return _returned, _result
 
     def EstimatePingTimeBetweenTwoLocations(
         self,
@@ -7277,12 +7277,12 @@ class ISteamNetworkingUtils(_raw.Interface):
         self, pszString: str
     ) -> tuple[bool, structs.SteamNetworkPingLocation_t]:
         _result = structs.SteamNetworkPingLocation_t()
-        _result = self._call(
+        _returned = self._call(
             "SteamAPI_ISteamNetworkingUtils_ParsePingLocationString",
             _raw.string(pszString, "pszString"),
             _result,
         )
-        return _result, _result
+        return _returned, _result
 
     def CheckPingDataUpToDate(self, flMaxAgeSeconds: float) -> bool:
         _result = self._call(

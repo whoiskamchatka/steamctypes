@@ -392,6 +392,10 @@ def _functions_module(api: Api, constants: Mapping[str, int]) -> str:
 _STEAM_ID_TYPEDEF = "uint64_steamid"
 _STEAM_ID_STRUCT = "CSteamID"
 _SIZE_ROLES = frozenset({Role.SIZE, Role.CAPACITY, Role.IN_OUT_SIZE})
+# Names a generated method refers to, which a parameter of the same name would shadow.
+_METHOD_NAMES = frozenset(
+    {"self", "ctypes", "structs", "typedefs", "SteamID", "Sequence", "CallResult"}
+)
 
 
 @dataclass(frozen=True)
@@ -424,6 +428,13 @@ class _MethodWriter:
         # The flat name tells C++ overloads apart, such as GetStatInt32 and GetStatFloat.
         self.name = identifier(function.flat_name.removeprefix(prefix))
         self.params = {p.name: p for p in function.params}
+        names = [identifier(p.name) for p in function.params]
+        if shadowed := sorted(set(names) & _METHOD_NAMES):
+            raise EmitError(f"{self.where}: parameters shadow {', '.join(shadowed)}")
+        # Each parameter's local is its name after an underscore, so the result takes another
+        # name when a parameter is called result, as in GetLocalPingLocation.
+        self.result = "_returned" if "result" in names else "_result"
+        _check_unique([*(f"_{n}" for n in names), self.result], f"locals of {self.where}")
         self.signature: list[str] = []
         self.prepare: list[str] = []
         self.args: list[str] = []
@@ -492,7 +503,7 @@ class _MethodWriter:
         if sized is not None and sized.role is Role.IN_OUT_SIZE:
             return f", _{identifier(sized.name)}.value"
         if param.count == "return":
-            return ", _result"
+            return f", {self.result}"
         if param.count is not None:
             return f", _{identifier(param.count)}.value"
         return ""
@@ -603,13 +614,13 @@ class _MethodWriter:
             and resolved.target.kind is NamedKind.STRUCT
         ):
             struct = f"structs.{identifier(resolved.target.name)}"
-            return "_raw.contents(_result)", f"{struct} | None"
+            return f"_raw.contents({self.result})", f"{struct} | None"
         scalar = self.scalar(returns)
         if scalar.steam_id:
-            return "SteamID(_result)", scalar.annotation
+            return f"SteamID({self.result})", scalar.annotation
         if scalar.text:
-            return "_raw.decode(_result)", scalar.annotation
-        return "_result", scalar.annotation
+            return f"_raw.decode({self.result})", scalar.annotation
+        return self.result, scalar.annotation
 
     def source(self) -> list[str]:
         function = self.function
@@ -639,7 +650,7 @@ class _MethodWriter:
                     else (f"tuple[{', '.join(a for _, a in values)}]")
                 )
                 expressions = ", ".join(e for e, _ in values)
-                body = [f"_result = {call}" if returned else call, f"return {expressions}"]
+                body = [f"{self.result} = {call}" if returned else call, f"return {expressions}"]
         signature = ", ".join(["self", *self.signature])
         return [
             f"    def {self.name}({signature}) -> {annotation}:",

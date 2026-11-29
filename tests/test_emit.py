@@ -77,6 +77,17 @@ API = Api(
                     ),
                     UINT64,
                 ),
+                # A parameter named like the local the result goes into.
+                Function(
+                    "Locate",
+                    "SteamAPI_ISteamWidgets_Locate",
+                    (
+                        Param(
+                            "result", Pointer(Named("Platform_t", NamedKind.STRUCT)), role=Role.OUT
+                        ),
+                    ),
+                    Primitive("float"),
+                ),
             ),
         ),
     ),
@@ -178,10 +189,15 @@ def test_interface_methods_convert_arguments_and_outputs(
     def total(this: int, values: ctypes.Array[ctypes.c_uint32], count: int) -> int:
         return sum(values[:count])
 
+    def locate(this: int, result: Any) -> float:
+        result.a = 9
+        return 2.5
+
     native = {
         "SteamAPI_ISteamWidgets_Inspect": inspect,
         "SteamAPI_ISteamWidgets_GetLabel": get_label,
         "SteamAPI_ISteamWidgets_Sum": total,
+        "SteamAPI_ISteamWidgets_Locate": locate,
     }
     widgets = interfaces.ISteamWidgets(
         SimpleNamespace(native=native, calling=contextlib.nullcontext), 7
@@ -194,3 +210,5 @@ def test_interface_methods_convert_arguments_and_outputs(
     assert widgets.Sum([1, 2, 3]) == 6
     with pytest.raises(ValueError, match="pValues must be an unsigned 32-bit integer"):
         widgets.Sum([2**32])
+    distance, widget = widgets.Locate()
+    assert (distance, widget.a) == (2.5, 9)
