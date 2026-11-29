@@ -219,11 +219,19 @@ class Steam:
 
 
 def restart_app_if_necessary(app_id: int, lib_path: str | os.PathLike[str] | None = None) -> bool:
-    """Relaunch the game through Steam if needed. If this returns True, exit immediately."""
+    """Relaunch the game through Steam if needed. If this returns True, exit immediately.
+
+    During a session it uses the session's library, so lib_path must not be given then.
+    """
     # ctypes would silently keep the low 32 bits and ask about another app.
     app_id = operator.index(app_id)
     if not 0 <= app_id <= 0xFFFF_FFFF:
         raise ValueError(f"an app id is an unsigned 32-bit number, not {app_id}")
     with _lock:
-        native = _active.native if _active is not None else _open_native(lib_path)
+        if _active is None:
+            native = _open_native(lib_path)
+        elif lib_path is None:
+            native = _active.native
+        else:
+            raise SteamError("Steam is initialized, so lib_path cannot choose another library")
     return bool(native["SteamAPI_RestartAppIfNecessary"](app_id))
