@@ -167,6 +167,17 @@ def _tuple(items: list[str]) -> str:
     return f"({items[0]},)" if len(items) == 1 else f"({', '.join(items)})"
 
 
+def _exports(names: Iterable[str]) -> list[str]:
+    """__all__ in the order ruff expects: SCREAMING_CASE, CamelCase, the rest; numbers by value."""
+
+    def key(name: str) -> tuple[int, list[str | int]]:
+        group = 0 if name.isupper() and len(name) > 1 else 1 if name[:1].isupper() else 2
+        return group, [int(part) if part.isdigit() else part for part in re.split(r"(\d+)", name)]
+
+    items = ", ".join(f'"{name}"' for name in sorted(names, key=key))
+    return ["", f"__all__ = [{items}]"]
+
+
 def _module(imports: list[str], siblings: list[str], body: list[str]) -> str:
     """A module that imports the sibling modules its body refers to."""
     text = "\n".join(body)
@@ -190,6 +201,7 @@ def _constants_module(api: Api) -> str:
         if value is None:
             raise EmitError(f"constant {name} has not been evaluated")
         lines.append(f"{name}: Final[{type(value).__name__}] = {value!r}")
+    lines += _exports(name for name, _ in values)
     return _module(["from typing import Final"], [], lines)
 
 
@@ -206,6 +218,7 @@ def _enums_module(api: Api) -> str:
         ]
         lines += [] if members else ["    pass"]
         lines += ["", ""]
+    lines += _exports(identifier(e.qualified_name) for e in api.enums)
     bases = sorted({"IntFlag" if e.flags else "IntEnum" for e in api.enums})
     return _module([f"from enum import {', '.join(bases)}"] if bases else [], [], lines)
 
@@ -314,6 +327,7 @@ def _structs_module(api: Api, constants: Mapping[str, int]) -> str:
             f"({field!r}, {expression})" for field, expression in by_name[name].fields
         )
         lines.append(f"{name}._fields_ = [{fields}]")
+    lines += _exports(by_name)
     return _module(["import ctypes", *(["import sys"] if platform else [])], ["typedefs"], lines)
 
 
