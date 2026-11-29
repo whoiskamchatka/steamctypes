@@ -15,6 +15,7 @@ if TYPE_CHECKING:
     from ctypes import _Pointer  # pyright: ignore[reportPrivateUsage]
 
 UTILS = 0x5E11  # what the fake ISteamUtils accessor returns
+USER_STATS = 0x57A7
 CALLBACK_IDS = {
     struct: callback_id for callback_id, structs in CALLBACKS.items() for struct in structs
 }
@@ -95,6 +96,7 @@ class FakeSteamLibrary:
             "SteamAPI_ManualDispatch_FreeLastCallback": self.free_last_callback,
             "SteamAPI_ManualDispatch_GetAPICallResult": self.get_call_result,
             ACCESSORS["ISteamUtils"]["user"]: lambda: UTILS,
+            ACCESSORS["ISteamUserStats"]["user"]: lambda: USER_STATS,
             "SteamAPI_ISteamUtils_GetAPICallFailureReason": self.failure_reason,
             "SteamAPI_ISteamUserStats_FindLeaderboard": self.find_leaderboard,
         }
@@ -151,7 +153,8 @@ class FakeSteamLibrary:
         time.sleep(self.frame_delay)
         self.frames += 1
 
-    def find_leaderboard(self, stats: int | None, name: int) -> int:
+    def find_leaderboard(self, stats: int, name: int) -> int:
+        assert stats == USER_STATS
         handle = self.next_handle
         self.next_handle += 1
         if self.during_call is not None:

@@ -8,7 +8,7 @@ import threading
 from collections.abc import Callable
 from typing import Self, TypeVar
 
-from steamctypes._dispatch import CallResult, Dispatcher, callback_id_of
+from steamctypes._dispatch import Dispatcher, callback_id_of
 from steamctypes._generated import INIT_INTERFACE_VERSIONS, typedefs
 from steamctypes._generated.enums import ESteamAPIInitResult
 from steamctypes._generated.interfaces import UserInterfaces
@@ -43,15 +43,6 @@ def _open_native(lib_path: str | os.PathLike[str] | None) -> Native:
     library = load_library(path)
     check_compatible(library, path)
     return Native(library)
-
-
-def async_call(function: str, struct: type[T], *args: object) -> CallResult[T]:
-    """Call a flat function that returns a SteamAPICall_t; for steamctypes internals."""
-    with _lock:
-        dispatcher = _active
-    if dispatcher is None:
-        raise SteamError("Steam is not initialized")
-    return dispatcher.async_call(function, struct, *args)
 
 
 class Steam:
