@@ -293,39 +293,40 @@ fields = [
 
 # Roles of interface method parameters the rules in classify.py cannot decide, or decide wrongly
 # because the headers declare an input without const. A plain string is the role; a sized role
-# then takes its size from the next parameter. A table names the size explicitly.
+# then takes its size from the next parameter. A table names the size explicitly, and the count:
+# the integer output, or "return", that says how much of an output Steam wrote.
 [params.SteamAPI_ISteamUser_InitiateGameConnection_DEPRECATED]
-pAuthBlob = "out_buffer"
+pAuthBlob = { role = "out_buffer", count = "return" }
 
 [params.SteamAPI_ISteamUser_GetAvailableVoice]
 pcbUncompressed_Deprecated = "out"
 
 [params.SteamAPI_ISteamUser_GetVoice]
-pDestBuffer = "out_buffer"
-pUncompressedDestBuffer_Deprecated = "out_buffer"
+pDestBuffer = { role = "out_buffer", count = "nBytesWritten" }
+pUncompressedDestBuffer_Deprecated = { role = "out_buffer", count = "nUncompressBytesWritten_Deprecated" }
 nUncompressBytesWritten_Deprecated = "out"
 
 [params.SteamAPI_ISteamUser_DecompressVoice]
-pDestBuffer = "out_buffer"
+pDestBuffer = { role = "out_buffer", count = "nBytesWritten" }
 nBytesWritten = "out"
 
 [params.SteamAPI_ISteamUser_GetAuthSessionTicket]
-pTicket = "out_buffer"
+pTicket = { role = "out_buffer", count = "pcbTicket" }
 
 [params.SteamAPI_ISteamUser_RequestEncryptedAppTicket]
 pDataToInclude = "buffer"
 
 [params.SteamAPI_ISteamUser_GetEncryptedAppTicket]
-pTicket = "out_buffer"
+pTicket = { role = "out_buffer", count = "pcbTicket" }
 
 [params.SteamAPI_ISteamFriends_DownloadClanActivityCounts]
 psteamIDClans = "array"
 
 [params.SteamAPI_ISteamFriends_GetClanChatMessage]
-prgchText = "out_buffer"
+prgchText = { role = "out_buffer", count = "return" }
 
 [params.SteamAPI_ISteamFriends_GetFriendMessage]
-pvData = "out_buffer"
+pvData = { role = "out_buffer", count = "return" }
 
 [params.SteamAPI_ISteamUtils_GetImageRGBA]
 pubDest = "out_buffer"
@@ -334,7 +335,7 @@ pubDest = "out_buffer"
 pCallback = "out_buffer"
 
 [params.SteamAPI_ISteamMatchmaking_GetLobbyChatEntry]
-pvData = "out_buffer"
+pvData = { role = "out_buffer", count = "return" }
 
 # Arrays of pointers to filters.
 [params.SteamAPI_ISteamMatchmakingServers_RequestInternetServerList]
@@ -359,13 +360,13 @@ pLocationList = "out_array"
 pBeaconLocation = "struct"
 
 [params.SteamAPI_ISteamRemoteStorage_FileRead]
-pvData = "out_buffer"
+pvData = { role = "out_buffer", count = "return" }
 
 [params.SteamAPI_ISteamRemoteStorage_FileReadAsyncComplete]
 pvBuffer = "out_buffer"
 
 [params.SteamAPI_ISteamRemoteStorage_UGCRead]
-pvData = "out_buffer"
+pvData = { role = "out_buffer", count = "return" }
 
 [params.SteamAPI_ISteamRemoteStorage_PublishWorkshopFile]
 pTags = "struct"
@@ -391,29 +392,29 @@ prgUsers = "array"
 pDetails = "out_array"
 
 [params.SteamAPI_ISteamUserStats_GetGlobalStatHistoryInt64]
-pData = "out_array"
+pData = { role = "out_array", count = "return" }
 
 [params.SteamAPI_ISteamUserStats_GetGlobalStatHistoryDouble]
-pData = "out_array"
+pData = { role = "out_array", count = "return" }
 
 [params.SteamAPI_ISteamApps_GetInstalledDepots]
-pvecDepots = "out_array"
+pvecDepots = { role = "out_array", count = "return" }
 
 [params.SteamAPI_ISteamNetworking_IsP2PPacketAvailable]
 pcubMsgSize = "out"
 
 [params.SteamAPI_ISteamNetworking_ReadP2PPacket]
-pubDest = "out_buffer"
+pubDest = { role = "out_buffer", count = "pcubMsgSize" }
 psteamIDRemote = "out"
 
 [params.SteamAPI_ISteamNetworking_SendDataOnSocket]
 pubData = "buffer"
 
 [params.SteamAPI_ISteamNetworking_RetrieveDataFromSocket]
-pubDest = "out_buffer"
+pubDest = { role = "out_buffer", count = "pcubMsgSize" }
 
 [params.SteamAPI_ISteamNetworking_RetrieveData]
-pubDest = "out_buffer"
+pubDest = { role = "out_buffer", count = "pcubMsgSize" }
 
 [params.SteamAPI_ISteamScreenshots_WriteScreenshot]
 pubRGB = "buffer"
@@ -437,10 +438,10 @@ pvecPublishedFileID = "array"
 pvecPublishedFileID = "out_array"
 
 [params.SteamAPI_ISteamUGC_GetQueryUGCContentDescriptors]
-pvecDescriptors = "out_array"
+pvecDescriptors = { role = "out_array", count = "return" }
 
 [params.SteamAPI_ISteamUGC_GetSubscribedItems]
-pvecPublishedFileID = "out_array"
+pvecPublishedFileID = { role = "out_array", count = "return" }
 
 [params.SteamAPI_ISteamUGC_StartPlaytimeTracking]
 pvecPublishedFileID = "array"
@@ -449,7 +450,7 @@ pvecPublishedFileID = "array"
 pvecPublishedFileID = "array"
 
 [params.SteamAPI_ISteamUGC_GetUserContentDescriptorPreferences]
-pvecDescriptors = "out_array"
+pvecDescriptors = { role = "out_array", count = "return" }
 
 [params.SteamAPI_ISteamUGC_SetItemsDisabledLocally]
 pvecPublishedFileIDs = "array"
@@ -458,7 +459,7 @@ pvecPublishedFileIDs = "array"
 pvecPublishedFileIDs = "array"
 
 [params.SteamAPI_ISteamUGC_GetDownloadedItems]
-pvecPublishedFileIDs = "out_array"
+pvecPublishedFileIDs = { role = "out_array", count = "return" }
 
 [params.SteamAPI_ISteamInventory_AddPromoItem]
 pResultHandle = "out"
@@ -479,7 +480,7 @@ pResultHandle = "out"
 pchBuffer = { role = "out_string", size = "pnBufferSize" }
 
 [params.SteamAPI_ISteamRemotePlay_GetInput]
-pInput = "out_array"
+pInput = { role = "out_array", count = "return" }
 
 # Option arrays come after their count.
 [params.SteamAPI_ISteamNetworkingSockets_CreateListenSocketIP]
@@ -524,13 +525,38 @@ pBlob = { role = "out_buffer", size = "pcbSignedBlob" }
 pBlob = { role = "out_buffer", size = "pcbBlob" }
 
 [params.SteamAPI_ISteamNetworkingUtils_GetPOPList]
-list = "out_array"
+list = { role = "out_array", count = "return" }
 
 [params.SteamAPI_ISteamNetworkingUtils_GetConfigValue]
 pResult = { role = "out_buffer", size = "cbResult" }
 
 [params.SteamAPI_ISteamGameServer_GetAuthSessionTicket]
-pTicket = "out_buffer"
+pTicket = { role = "out_buffer", count = "pcbTicket" }
 
 [params.SteamAPI_ISteamGameServer_GetNextOutgoingPacket]
-pOut = "out_buffer"
+pOut = { role = "out_buffer", count = "return" }
+
+# Annotated outputs whose length written is the return value.
+[params.SteamAPI_ISteamInput_GetConnectedControllers]
+handlesOut = { count = "return" }
+
+[params.SteamAPI_ISteamInput_GetActiveActionSetLayers]
+handlesOut = { count = "return" }
+
+[params.SteamAPI_ISteamInput_GetDigitalActionOrigins]
+originsOut = { count = "return" }
+
+[params.SteamAPI_ISteamInput_GetAnalogActionOrigins]
+originsOut = { count = "return" }
+
+[params.SteamAPI_ISteamController_GetConnectedControllers]
+handlesOut = { count = "return" }
+
+[params.SteamAPI_ISteamController_GetActiveActionSetLayers]
+handlesOut = { count = "return" }
+
+[params.SteamAPI_ISteamController_GetDigitalActionOrigins]
+originsOut = { count = "return" }
+
+[params.SteamAPI_ISteamController_GetAnalogActionOrigins]
+originsOut = { count = "return" }

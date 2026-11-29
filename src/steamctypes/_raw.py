@@ -116,11 +116,13 @@ def out_array(ctype: Any, capacity: int) -> ctypes.Array[Any] | None:
     return (ctype * capacity)() if capacity else None
 
 
+def _written(array: ctypes.Array[Any], count: int | None) -> int:
+    """How many elements to read: all unless Steam reported a count. A negative one is an error."""
+    return len(array) if count is None else max(0, min(count, len(array)))
+
+
 def items(array: ctypes.Array[Any] | None, count: int | None = None) -> list[Any]:
-    """The elements written, all of them unless Steam reported a count."""
-    if array is None:
-        return []
-    return list(array[: len(array) if count is None else min(count, len(array))])
+    return [] if array is None else list(array[: _written(array, count)])
 
 
 def text(array: ctypes.Array[ctypes.c_char] | None) -> str:
@@ -128,9 +130,7 @@ def text(array: ctypes.Array[ctypes.c_char] | None) -> str:
 
 
 def data(array: ctypes.Array[ctypes.c_ubyte] | None, count: int | None = None) -> bytes:
-    if array is None:
-        return b""
-    return bytes(array)[: len(array) if count is None else min(count, len(array))]
+    return b"" if array is None else bytes(array)[: _written(array, count)]
 
 
 def contents(pointer: Any) -> Any:

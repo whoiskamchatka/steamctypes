@@ -491,6 +491,10 @@ class _MethodWriter:
         sized = self.params.get(param.size or "")
         if sized is not None and sized.role is Role.IN_OUT_SIZE:
             return f", _{identifier(sized.name)}.value"
+        if param.count == "return":
+            return ", _result"
+        if param.count is not None:
+            return f", _{identifier(param.count)}.value"
         return ""
 
     def size(self, param: Param) -> None:
