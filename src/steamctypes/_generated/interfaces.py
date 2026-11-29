@@ -2993,6 +2993,7 @@ class ISteamUserStats(_raw.Interface):
 
     def GetGlobalStatHistoryInt64(self, pchStatName: str, cubData: int) -> tuple[int, list[int]]:
         _cubData = _raw.integer(cubData, 32, False, "cubData")
+        _cubData -= _cubData % ctypes.sizeof(typedefs.int64)
         _pData = _raw.out_array(typedefs.int64, _cubData // ctypes.sizeof(typedefs.int64))
         _result = self._call(
             "SteamAPI_ISteamUserStats_GetGlobalStatHistoryInt64",
@@ -3004,6 +3005,7 @@ class ISteamUserStats(_raw.Interface):
 
     def GetGlobalStatHistoryDouble(self, pchStatName: str, cubData: int) -> tuple[int, list[float]]:
         _cubData = _raw.integer(cubData, 32, False, "cubData")
+        _cubData -= _cubData % ctypes.sizeof(ctypes.c_double)
         _pData = _raw.out_array(ctypes.c_double, _cubData // ctypes.sizeof(ctypes.c_double))
         _result = self._call(
             "SteamAPI_ISteamUserStats_GetGlobalStatHistoryDouble",
