@@ -85,7 +85,8 @@ class Steam:
         """The Steamworks interfaces, with the names of the flat API and Python values.
 
         Methods return their result, then what they write through pointers. Calls made after
-        shutdown raise SteamError.
+        shutdown raise SteamError. A struct returned by pointer may point into memory Steam
+        frees later, and whatever is passed to Steam by pointer must outlive its use there.
         """
         self._live()
         return self._raw
