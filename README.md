@@ -93,10 +93,10 @@ copy on the computer and syncs it with the cloud:
 
 ```python
 if steam.cloud.exists("save1.dat"):
-    save = steam.cloud.read("save1.dat")
+    print("saved:", steam.cloud.read("save1.dat"))
 with steam.cloud.batch():  # synced together
-    steam.cloud.write("save1.dat", save)
-    steam.cloud.write("settings.ini", settings)
+    steam.cloud.write("save1.dat", b"level 3")
+    steam.cloud.write("settings.ini", b"volume=80\n")
 ```
 
 Reading or deleting a missing file raises `FileNotFoundError`; a write Steam refuses raises
