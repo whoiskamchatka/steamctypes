@@ -41,6 +41,9 @@ _COUNT = re.compile(r"(cb|cub|cch|c)[A-Z]")
 # says how much of an output Steam wrote. result: for a SteamAPICall_t written through a pointer,
 # the struct its call result delivers. unit: "bytes" when the size of an out_array counts bytes.
 _EXTRAS = frozenset({"count", "result", "unit"})
+# An output followed by a pointer named like these, such as pcbTicket, may be an array the pointer
+# counts rather than one value.
+_COUNT_POINTER = re.compile(r"p(cb|cub|cch|c)[A-Z]")
 _CALL_HANDLE = "SteamAPICall_t"
 
 
@@ -80,9 +83,17 @@ class _Classifier:
         ):
             if kind in kinds:
                 return role, kinds[kind].size
-        if AnnotationKind.OUT_STRUCT in kinds or AnnotationKind.OUT_STRING in kinds:
-            return Role.OUT, None
         ctype = param.type
+        target = self.resolve(ctype.target) if isinstance(ctype, Pointer) else None
+        if AnnotationKind.OUT_STRUCT in kinds:
+            if isinstance(target, Named) and target.kind is NamedKind.STRUCT:
+                return Role.OUT, None
+            return "out_struct on a parameter that is not a pointer to a struct"
+        if AnnotationKind.OUT_STRING in kinds:
+            # Steam writes a pointer to a string it owns: a char * here would be one byte.
+            if target == Pointer(Primitive("char")):
+                return Role.OUT, None
+            return "out_string on a parameter that is not a char **"
         if (
             isinstance(ctype, Pointer)
             and ctype.const
@@ -137,6 +148,12 @@ class _Classifier:
             return "a buffer the method may read or write" if integer else (Role.RAW, None)
         if integer:
             return f"an output followed by {integer}, which may be its capacity"
+        if (
+            following
+            and self.is_integer_pointer(following.type)
+            and _COUNT_POINTER.match(following.name)
+        ):
+            return f"an output followed by {following.name}, which may count it"
         return Role.OUT, None
 
     def override(
