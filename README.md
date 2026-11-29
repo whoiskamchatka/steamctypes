@@ -4,7 +4,8 @@ Auto-generated, pure-Python Steamworks bindings, built on `ctypes`: no compiled 
 runtime dependencies.
 
 > **Status: early development.** The Steam session, callbacks, call results and the raw interface
-> layer work. A Pythonic high-level API comes next. The package is not published on PyPI yet.
+> layer work, and so does a Pythonic API for the user and their friends, the overlay, the app
+> and its DLC, and the Steam client. The package is not published on PyPI yet.
 
 ## Requirements
 
@@ -43,6 +44,23 @@ Outside Steam, put a `steam_appid.txt` with your app id next to the game, or cal
 
 Callback handlers run on the thread that calls `run_callbacks()` or `CallResult.wait()`;
 steamctypes starts no threads of its own.
+
+## The user and their friends
+
+`steam.user` is the user logged in to Steam: `steam_id`, `name`, `state`, `level` and
+`logged_on`. `steam.friends.all()` lists their friends with what Steam knows about each, such as
+the game they are playing; `steam.friends.get(steam_id)` does the same for any user.
+`steam.friends.avatar(steam_id)` returns an avatar as RGBA pixels, once Steam has fetched it, and
+`set_rich_presence(key, value)` shows friends what the user is doing.
+
+## The overlay, the app and the Steam client
+
+- `steam.overlay` opens the Steam overlay on a dialog, a user's profile, a web page or the store
+  page of an app, and places Steam's notifications.
+- `steam.apps` has the app id, build, language and beta branch, the app's DLC, and the apps and
+  DLC the user owns or has installed.
+- `steam.utils` has the user's country and the server time, tells whether the game runs in Big
+  Picture, in VR or on a Steam Deck, and shows the gamepad keyboards.
 
 ## Raw interfaces
 

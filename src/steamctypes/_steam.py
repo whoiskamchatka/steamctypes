@@ -6,7 +6,7 @@ import operator
 import os
 import threading
 from collections.abc import Callable
-from typing import Self, TypeVar
+from typing import Self, TypeVar, cast
 
 from steamctypes._dispatch import Dispatcher, callback_id_of
 from steamctypes._generated import INIT_INTERFACE_VERSIONS, typedefs
@@ -14,15 +14,20 @@ from steamctypes._generated.enums import ESteamAPIInitResult
 from steamctypes._generated.interfaces import UserInterfaces
 from steamctypes._loader import find_library, load_library
 from steamctypes._native import Native, check_compatible
+from steamctypes.apps import Apps
 from steamctypes.errors import (
     NoSteamClientError,
     SteamError,
     SteamInitError,
     VersionMismatchError,
 )
+from steamctypes.friends import Friends, User
+from steamctypes.overlay import Overlay
+from steamctypes.utils import Utils
 
 T = TypeVar("T", bound=ctypes.Structure)
 R = TypeVar("R")
+A = TypeVar("A")
 
 # NUL-terminated version strings, ended by an empty one.
 _INIT_VERSIONS = b"".join(version.encode() + b"\0" for version in INIT_INTERFACE_VERSIONS) + b"\0"
@@ -63,22 +68,23 @@ class Steam:
                 raise _INIT_ERRORS.get(result, SteamInitError)(result, text)
             native["SteamAPI_ManualDispatch_Init"]()
             self._pipe: int = native["SteamAPI_GetHSteamPipe"]()
-            self._user: int = native["SteamAPI_GetHSteamUser"]()
+            self._user_handle: int = native["SteamAPI_GetHSteamUser"]()
             dispatcher = Dispatcher(native, self._pipe)
             self._dispatcher: Dispatcher | None = dispatcher
             self._raw = UserInterfaces(dispatcher)
+            self._areas: dict[Callable[[UserInterfaces], object], object] = {}
             _active, _initialized = dispatcher, True
             atexit.register(self._shut_down)
 
     @property
-    def pipe(self) -> int:
+    def pipe_handle(self) -> int:
         """The HSteamPipe handle."""
         return self._pipe
 
     @property
-    def user(self) -> int:
+    def user_handle(self) -> int:
         """The HSteamUser handle."""
-        return self._user
+        return self._user_handle
 
     @property
     def raw(self) -> UserInterfaces:
@@ -90,6 +96,38 @@ class Steam:
         """
         self._live()
         return self._raw
+
+    @property
+    def user(self) -> User:
+        """The user logged in to Steam."""
+        return self._area(User)
+
+    @property
+    def friends(self) -> Friends:
+        """The user's friends, their avatars and rich presence."""
+        return self._area(Friends)
+
+    @property
+    def overlay(self) -> Overlay:
+        """The Steam overlay."""
+        return self._area(Overlay)
+
+    @property
+    def apps(self) -> Apps:
+        """The app, its DLC and the user's other apps."""
+        return self._area(Apps)
+
+    @property
+    def utils(self) -> Utils:
+        """The Steam client and the device the game runs on."""
+        return self._area(Utils)
+
+    def _area(self, cls: Callable[[UserInterfaces], A]) -> A:
+        """The object for an area of the API, made on first use."""
+        self._live()
+        if cls not in self._areas:
+            self._areas[cls] = cls(self._raw)
+        return cast(A, self._areas[cls])
 
     def run_callbacks(self) -> int:
         """Deliver queued callbacks and call results; call it every frame.

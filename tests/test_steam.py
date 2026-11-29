@@ -19,7 +19,7 @@ def test_init_stores_handles_and_shuts_down_once(
 ) -> None:
     fake.pipe, fake.user = 7, 9
     steam = Steam()
-    assert (steam.pipe, steam.user) == (7, 9)
+    assert (steam.pipe_handle, steam.user_handle) == (7, 9)
     assert fake.calls == [
         "SteamInternal_SteamAPI_Init",
         "SteamAPI_ManualDispatch_Init",

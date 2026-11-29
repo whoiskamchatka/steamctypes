@@ -1,0 +1,120 @@
+"""steam.friends against the fake library."""
+
+import ctypes
+from typing import TYPE_CHECKING
+
+import pytest
+
+from steamctypes import Steam, SteamError, SteamID
+from steamctypes._generated.functions import ACCESSORS
+from steamctypes.enums import EFriendFlags
+from steamctypes.friends import Friend, Image, PersonaState
+from steamctypes.structs import FriendGameInfo_t
+from tests.fake_steam import FakeSteamLibrary
+
+if TYPE_CHECKING:
+    from ctypes import _Pointer  # pyright: ignore[reportPrivateUsage]
+
+PLAYING = 76561197960265729  # in a lobby of app 480
+AWAY = 76561197960265730  # has a nickname
+LOBBY = 109775241058543776
+
+
+class FakeFriends:
+    def __init__(self, fake: FakeSteamLibrary) -> None:
+        self.names = {PLAYING: "Gabe", AWAY: "Robin"}
+        self.presence: dict[str, str] = {}
+        self.strings: list[ctypes.Array[ctypes.c_char]] = []  # what returned char * point to
+        fake.define(ACCESSORS["ISteamFriends"]["user"], lambda: 0xF2E1)
+        friends = "SteamAPI_ISteamFriends_"
+        for name, body in {
+            friends + "GetFriendCount": self.count,
+            friends + "GetFriendByIndex": self.by_index,
+            friends + "GetFriendPersonaName": self.name,
+            friends + "GetPlayerNickname": self.nickname,
+            friends + "GetFriendPersonaState": self.state,
+            friends + "GetFriendSteamLevel": self.level,
+            friends + "GetFriendGamePlayed": self.game,
+            friends + "SetRichPresence": self.set_presence,
+        }.items():
+            fake.define(name, body)
+
+    def text(self, value: str | None) -> int:
+        if value is None:
+            return 0
+        self.strings.append(ctypes.create_string_buffer(value.encode()))
+        return ctypes.addressof(self.strings[-1])
+
+    def count(self, this: int, flags: int) -> int:
+        assert flags == EFriendFlags.k_EFriendFlagImmediate
+        return 2
+
+    def by_index(self, this: int, index: int, flags: int) -> int:
+        return [PLAYING, AWAY][index]
+
+    def name(self, this: int, user: int) -> int:
+        return self.text(self.names[user])
+
+    def nickname(self, this: int, user: int) -> int:
+        return self.text("Rob" if user == AWAY else None)
+
+    def state(self, this: int, user: int) -> int:
+        return PersonaState.ONLINE if user == PLAYING else PersonaState.AWAY
+
+    def level(self, this: int, user: int) -> int:
+        return 30 if user == PLAYING else 0  # Steam has not fetched it yet
+
+    def game(self, this: int, user: int, info: "_Pointer[FriendGameInfo_t]") -> bool:
+        if user != PLAYING:
+            return False
+        info.contents.m_gameID.m_ulGameID = 480
+        info.contents.m_steamIDLobby.m_steamid = LOBBY
+        return True
+
+    def set_presence(self, this: int, key: int, value: int) -> bool:
+        if len(ctypes.string_at(value)) > 256:
+            return False
+        self.presence[ctypes.string_at(key).decode()] = ctypes.string_at(value).decode()
+        return True
+
+
+def test_friends_and_rich_presence(steam: Steam, fake: FakeSteamLibrary) -> None:
+    friends = FakeFriends(fake)
+
+    assert steam.friends.all() == [
+        Friend(SteamID(PLAYING), "Gabe", None, PersonaState.ONLINE, 30, 480, SteamID(LOBBY)),
+        Friend(SteamID(AWAY), "Robin", "Rob", PersonaState.AWAY, 0, None, None),
+    ]
+    steam.friends.set_rich_presence("status", "In the menus")
+    assert friends.presence == {"status": "In the menus"}
+    with pytest.raises(SteamError, match="refused rich presence 'status'"):
+        steam.friends.set_rich_presence("status", "x" * 300)
+
+
+def test_avatars_arrive_after_steam_fetches_them(steam: Steam, fake: FakeSteamLibrary) -> None:
+    FakeFriends(fake)
+    images = iter([-1, 5])  # Steam is still fetching, then image 5
+
+    def avatar(this: int, user: int) -> int:
+        return next(images)
+
+    def size(
+        this: int,
+        image: int,
+        width: "_Pointer[ctypes.c_uint32]",
+        height: "_Pointer[ctypes.c_uint32]",
+    ) -> bool:
+        width.contents.value, height.contents.value = 2, 1
+        return image == 5
+
+    def rgba(this: int, image: int, out: "_Pointer[ctypes.c_ubyte]", capacity: int) -> bool:
+        assert capacity == 8
+        ctypes.memmove(out, bytes(range(8)), capacity)
+        return True
+
+    fake.define("SteamAPI_ISteamFriends_GetLargeFriendAvatar", avatar)
+    fake.define("SteamAPI_ISteamUtils_GetImageSize", size)
+    fake.define("SteamAPI_ISteamUtils_GetImageRGBA", rgba)
+
+    assert steam.friends.avatar(PLAYING) is None
+    assert steam.friends.avatar(PLAYING) == Image(2, 1, bytes(range(8)))
