@@ -17,7 +17,9 @@ from datetime import UTC, datetime, timedelta
 from typing import TypeVar
 
 from steamctypes import Steam, SteamError, SteamID
+from steamctypes._generated.interfaces import UserInterfaces
 from steamctypes._loader import library_folder, library_name
+from steamctypes._raw import Accessor, StructFunctions
 from steamctypes.structs import SteamNetworkingIdentity, UserStatsStored_t
 from tools.sdk import REDIST_DIR, locate_sdk
 
@@ -181,6 +183,18 @@ def main() -> int:
             return raw.ToString(value, 128)
 
         report.check("SteamNetworkingIdentity", identity)
+
+        def every_attribute() -> object:
+            names = [
+                name
+                for name, value in vars(UserInterfaces).items()
+                if isinstance(value, Accessor | StructFunctions)
+            ]
+            for name in names:
+                getattr(steam.raw, name)  # raises SteamError if Steam has no such interface
+            return len(names)
+
+        report.check("every steam.raw attribute", every_attribute)
 
         if args.write:
             write_checks(steam, report, me, spacewar, stored)
