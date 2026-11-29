@@ -405,7 +405,6 @@ def _functions_module(api: Api, constants: Mapping[str, int]) -> str:
 
 _STEAM_ID_TYPEDEF = "uint64_steamid"
 _STEAM_ID_STRUCT = "CSteamID"
-_SIZE_ROLES = frozenset({Role.SIZE, Role.CAPACITY, Role.IN_OUT_SIZE})
 # Names a generated method refers to, which a parameter of the same name would shadow.
 _METHOD_NAMES = frozenset(
     {"self", "ctypes", "structs", "typedefs", "SteamID", "Sequence", "CallResult"}
