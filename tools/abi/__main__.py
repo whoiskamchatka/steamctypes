@@ -1,4 +1,4 @@
-"""Record the struct layouts and exported functions of the Steamworks SDK on each platform.
+"""Record the struct layouts, function signatures and exports of the Steamworks SDK per platform.
 
 clang compiles the SDK headers for each target triple and the LLVM tools next to it read the
 exports of each steam_api library, so one machine measures every platform without running code
@@ -41,7 +41,7 @@ STUBS_DIR = ABI_DIR / "include"
 
 @dataclass(frozen=True)
 class Platform:
-    # Every triple must give the same layouts and exports: the macOS library is universal.
+    # Every triple must give the same snapshot: the macOS library is universal.
     triples: tuple[str, ...]
     library: str  # in the redistributable_bin folder named like the platform
 
@@ -53,14 +53,18 @@ PLATFORMS: Mapping[str, Platform] = {
     "osx": Platform(("x86_64-apple-macos11", "arm64-apple-macos11"), "libsteam_api.dylib"),
 }
 
-# Together they define every struct the SDK defines.
-HEADERS = ("steam_api_flat.h", "steamnetworkingfakeip.h")
+# Together they declare every function and define every struct the SDK defines.
+HEADERS = ("steam/steam_api_flat.h", "steam/steamnetworkingfakeip.h", "signature.h")
 # steam_api.json describes these structs, but the SDK only declares them: they are defined in
 # steamdatagram_tickets.h, which it does not ship.
 UNMEASURED = frozenset({"SteamDatagramHostedAddress", "SteamDatagramGameCoordinatorServerLogin"})
 
 _PROBE_ARRAY = re.compile(r"^@abi_probe = .*?constant \[(\d+) x i64\] \[(.*)\]", re.MULTILINE)
 _COFF_EXPORT = re.compile(r"^\s*Name: (\S+)$", re.MULTILINE)
+# The kinds of signature.h.
+_POINTER = 10_000_000
+_KIND = 100_000
+_VOID, _BOOL, _CHAR, _INT, _UINT, _FLOAT, _RECORD, _OPAQUE, _ARRAY = range(1, 10)
 
 Layout = dict[str, Any]  # {"size": int, "align": int, "offsets": {field: int}}
 
@@ -72,6 +76,7 @@ class ProbeError(Exception):
 @dataclass(frozen=True)
 class Snapshot:
     layouts: dict[str, Layout]
+    functions: dict[str, list[str]]  # the result type, then the parameter types
     exports: list[str]
 
 
@@ -80,6 +85,51 @@ def _run(command: list[str], what: str) -> str:
     if result.returncode != 0:
         raise ProbeError(f"{Path(command[0]).name} failed for {what}:\n{result.stderr}")
     return result.stdout
+
+
+def _evaluate(clang: str, triple: str, sdk: Path, expressions: Sequence[str]) -> list[int]:
+    """The values of C++ constant expressions, as the compiler for triple computes them."""
+    includes = "".join(f'#include "{header}"\n' for header in HEADERS)
+    # A last 1 keeps the array from ending in zeros, which LLVM would print in another form.
+    body = "".join(f"    {expression},\n" for expression in [*expressions, "1"])
+    source = f'{includes}\nextern "C" const unsigned long long abi_probe[] = {{\n{body}}};\n'
+    with tempfile.TemporaryDirectory() as temp:
+        path = Path(temp) / "probe.cpp"
+        path.write_text(source, encoding="utf-8")
+        command = [
+            clang,
+            f"--target={triple}",
+            "-x",
+            "c++",
+            "-std=c++17",
+            "-S",
+            "-emit-llvm",
+            "-o",
+            "-",
+            "-ffreestanding",
+            "-nostdlibinc",
+            "-isystem",
+            str(STUBS_DIR),
+            "-I",
+            str(sdk / "public"),
+            "-I",
+            str(ABI_DIR),
+            # Private members such as CSteamID::m_steamid need offsetof too.
+            "-Xclang",
+            "-fno-access-control",
+            "-w",
+            str(path),
+        ]
+        output = _run(command, triple)
+    match = _PROBE_ARRAY.search(output)
+    if match is None:
+        raise ProbeError(f"no abi_probe array in the LLVM IR for {triple}")
+    values = [int(value.removeprefix("i64 ")) for value in match.group(2).split(", ")]
+    if len(values) != len(expressions) + 1:
+        raise ProbeError(
+            f"abi_probe for {triple} has {len(values)} values, expected {len(expressions) + 1}"
+        )
+    return values[:-1]
 
 
 def _members(struct: Struct) -> Iterator[str]:
@@ -91,61 +141,46 @@ def _members(struct: Struct) -> Iterator[str]:
             yield from (m.name for m in field.type.members if m.name is not None)
 
 
-def _probe_source(structs: Sequence[Struct]) -> str:
-    # Offsets come before the size of each struct, so the array never ends in zeros, which LLVM
-    # would print in a different form.
-    values: list[str] = []
-    for struct in structs:
-        name = struct.qualified_name
-        values += [f"__builtin_offsetof({name}, {member})" for member in _members(struct)]
-        values += [f"alignof({name})", f"sizeof({name})"]
-    includes = "".join(f'#include "steam/{header}"\n' for header in HEADERS)
-    body = "".join(f"    {value},\n" for value in values)
-    return f'{includes}\nextern "C" const unsigned long long abi_probe[] = {{\n{body}}};\n'
+def _layout_expressions(struct: Struct) -> list[str]:
+    name = struct.qualified_name
+    offsets = [f"__builtin_offsetof({name}, {member})" for member in _members(struct)]
+    return [*offsets, f"alignof({name})", f"sizeof({name})"]
 
 
-def _compile(clang: str, triple: str, source: Path, sdk: Path) -> list[int]:
-    command = [
-        clang,
-        f"--target={triple}",
-        "-x",
-        "c++",
-        "-std=c++17",
-        "-S",
-        "-emit-llvm",
-        "-o",
-        "-",
-        "-ffreestanding",
-        "-nostdlibinc",
-        "-isystem",
-        str(STUBS_DIR),
-        "-I",
-        str(sdk / "public"),
-        # Private members such as CSteamID::m_steamid need offsetof too.
-        "-Xclang",
-        "-fno-access-control",
-        "-w",
-        str(source),
-    ]
-    match = _PROBE_ARRAY.search(_run(command, triple))
-    if match is None:
-        raise ProbeError(f"no abi_probe array in the LLVM IR for {triple}")
-    values = [int(value.removeprefix("i64 ")) for value in match.group(2).split(", ")]
-    if len(values) != int(match.group(1)):
-        raise ProbeError(
-            f"abi_probe for {triple} has {len(values)} values, expected {match.group(1)}"
-        )
-    return values
-
-
-def _layouts(structs: Sequence[Struct], values: list[int]) -> dict[str, Layout]:
+def _layouts(structs: Sequence[Struct], values: Iterator[int]) -> dict[str, Layout]:
     layouts: dict[str, Layout] = {}
-    position = iter(values)
     for struct in structs:
-        offsets = {member: next(position) for member in _members(struct)}
-        align, size = next(position), next(position)
+        offsets = {member: next(values) for member in _members(struct)}
+        align, size = next(values), next(values)
         layouts[struct.qualified_name] = {"size": size, "align": align, "offsets": offsets}
     return layouts
+
+
+def _type_name(code: int) -> str:
+    pointer, value = divmod(code, _POINTER)
+    kind, size = divmod(value, _KIND)
+    if pointer:
+        return "ptr" if kind == _OPAQUE else f"ptr:{_type_name(value)}"
+    names = {
+        _VOID: "void",
+        _BOOL: "bool",
+        _CHAR: "char",
+        _INT: f"i{size * 8}",
+        _UINT: f"u{size * 8}",
+        _FLOAT: f"f{size * 8}",
+        _RECORD: f"struct{size}",
+        _ARRAY: f"array{size}",
+    }
+    if pointer > 1 or kind not in names:
+        raise ProbeError(f"signature.h gave the unknown type code {code}")
+    return names[kind]
+
+
+def _function_names(api: Api) -> list[str]:
+    names = {function.flat_name for _, function in api.functions()}
+    names |= {a.flat_name for interface in api.interfaces for a in interface.accessors}
+    names |= {function.flat_name for function in api.global_functions}
+    return sorted(names)
 
 
 def _llvm_tool(clang: str, name: str) -> str:
@@ -174,6 +209,31 @@ def _exports(clang: str, library: Path, triple: str) -> list[str]:
     return sorted({name for name in names if name.startswith("Steam")})
 
 
+def _measure_triple(
+    api: Api, structs: Sequence[Struct], clang: str, triple: str, sdk: Path, library: Path
+) -> Snapshot:
+    functions = _function_names(api)
+    signatures = [f"abi::signature<decltype({name})>" for name in functions]
+    # The parameter types can only be asked for once the number of parameters is known.
+    layout_expressions = [e for struct in structs for e in _layout_expressions(struct)]
+    values = iter(
+        _evaluate(clang, triple, sdk, [*layout_expressions, *(f"{s}::arity" for s in signatures)])
+    )
+    layouts = _layouts(structs, values)
+    arities = list(values)
+    type_expressions = [
+        f"abi::code<{s}::{t}>()"
+        for s, arity in zip(signatures, arities, strict=True)
+        for t in ["result", *(f"param<{k}>" for k in range(arity))]
+    ]
+    codes = iter(_evaluate(clang, triple, sdk, type_expressions))
+    types = {
+        name: [_type_name(next(codes)) for _ in range(arity + 1)]
+        for name, arity in zip(functions, arities, strict=True)
+    }
+    return Snapshot(layouts, types, _exports(clang, library, triple))
+
+
 def measure(api: Api, sdk: Path, clang: str) -> dict[str, Snapshot]:
     """Snapshots of every platform, with every struct of the API except the unmeasured ones."""
     names = {s.qualified_name for s in api.structs}
@@ -181,35 +241,32 @@ def measure(api: Api, sdk: Path, clang: str) -> dict[str, Snapshot]:
         raise ProbeError(f"UNMEASURED names structs the API does not have: {', '.join(stale)}")
     structs = [s for s in api.structs if s.qualified_name not in UNMEASURED]
     snapshots: dict[str, Snapshot] = {}
-    with tempfile.TemporaryDirectory() as temp:
-        source = Path(temp) / "probe.cpp"
-        source.write_text(_probe_source(structs), encoding="utf-8")
-        for folder, platform in PLATFORMS.items():
-            library = sdk / REDIST_DIR / folder / platform.library
-            first, *others = (
-                Snapshot(
-                    _layouts(structs, _compile(clang, triple, source, sdk)),
-                    _exports(clang, library, triple),
-                )
-                for triple in platform.triples
-            )
-            for triple, other in zip(platform.triples[1:], others, strict=True):
-                if other != first:
-                    raise ProbeError(f"{platform.triples[0]} and {triple} differ")
-            snapshots[folder] = first
+    for folder, platform in PLATFORMS.items():
+        library = sdk / REDIST_DIR / folder / platform.library
+        first, *others = (
+            _measure_triple(api, structs, clang, triple, sdk, library)
+            for triple in platform.triples
+        )
+        for triple, other in zip(platform.triples[1:], others, strict=True):
+            if other != first:
+                raise ProbeError(f"{platform.triples[0]} and {triple} differ")
+        snapshots[folder] = first
     return snapshots
 
 
 def _snapshot_text(version: str, snapshot: Snapshot) -> str:
-    # One struct or export per line keeps the diffs readable.
-    structs = ",\n".join(
-        f"    {json.dumps(name)}: {json.dumps(layout)}" for name, layout in snapshot.layouts.items()
-    )
-    exports = ",\n".join(f"    {json.dumps(name)}" for name in snapshot.exports)
+    # One struct, function or export per line keeps the diffs readable.
+    def lines(entries: Iterator[str]) -> str:
+        return ",\n".join(f"    {entry}" for entry in entries)
+
+    structs = lines(f"{json.dumps(n)}: {json.dumps(v)}" for n, v in snapshot.layouts.items())
+    functions = lines(f"{json.dumps(n)}: {json.dumps(v)}" for n, v in snapshot.functions.items())
+    exports = lines(json.dumps(name) for name in snapshot.exports)
     return (
         f'{{\n  "sdk": {json.dumps(version)},\n'
         f'  "unmeasured": {json.dumps(sorted(UNMEASURED))},\n'
         f'  "structs": {{\n{structs}\n  }},\n'
+        f'  "functions": {{\n{functions}\n  }},\n'
         f'  "exports": [\n{exports}\n  ]\n}}\n'
     )
 
