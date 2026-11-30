@@ -68,8 +68,7 @@ steam.stats.store()
 
 When Steam refuses a change, for example for an unknown name or before the stats have arrived,
 the method raises `SteamError`. `global_achievement_percentages()` returns a `CallResult` of a
-`dict` from API name to percentage; `CallResult.map(fn)` converts any call result the same way,
-as soon as it completes.
+`dict` from API name to percentage; `CallResult.map(fn)` converts any call result the same way.
 
 ## Leaderboards
 
@@ -120,7 +119,8 @@ are converted both ways:
 
 - A method returns its result, then everything Steam writes through pointers, as a tuple.
 - Strings are `str`, Steam IDs `SteamID` (or `int` going in), arrays and buffers Python sequences
-  and `bytes`. Their counts are filled in, and outputs stop at the length Steam reports.
+  and `bytes`. Their counts are filled in, and outputs stop at the length Steam reports through a
+  parameter or the return value.
 - Integers are checked against their C type instead of being truncated.
 - Methods that return a call result return a `CallResult`.
 - Methods that return an interface, such as `CreateFakeUDPPort`, return its interface object.

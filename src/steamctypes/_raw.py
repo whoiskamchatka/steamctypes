@@ -4,7 +4,7 @@ import ctypes
 import operator
 import platform
 import sys
-from collections.abc import Sequence, Sized
+from collections.abc import Callable, Sequence, Sized
 from typing import Any, Generic, Self, TypeVar, cast, overload
 
 from steamctypes._dispatch import CallResult, Dispatcher
@@ -12,6 +12,8 @@ from steamctypes.errors import SteamError
 from steamctypes.types import SteamID
 
 T = TypeVar("T", bound=ctypes.Structure)
+R = TypeVar("R")
+U = TypeVar("U")
 InterfaceT = TypeVar("InterfaceT", bound="Interface")
 FunctionsT = TypeVar("FunctionsT", bound="Functions")
 Bytes = bytes | bytearray | memoryview
@@ -106,6 +108,18 @@ class StructFunctions(Generic[FunctionsT]):
         if interfaces is None:
             return self
         return self.cls(interfaces._dispatcher)  # pyright: ignore[reportPrivateUsage]
+
+
+def mapped(
+    interface: Functions, call: Callable[[], CallResult[R]], fn: Callable[[R], U]
+) -> CallResult[U]:
+    """Make an asynchronous call and map its result before any frame can complete it.
+
+    Otherwise a frame on another thread could deliver the result between the call and map(), and
+    fn would run after Steam freed what it reads.
+    """
+    with interface._dispatcher.holding_frames():  # pyright: ignore[reportPrivateUsage]
+        return call().map(fn)
 
 
 def check_struct_passing(function: str, structs: str) -> None:

@@ -4,6 +4,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from enum import IntEnum
 
+from steamctypes import _raw
 from steamctypes._dispatch import CallResult
 from steamctypes._generated.constants import k_UGCHandleInvalid
 from steamctypes._generated.enums import (
@@ -87,8 +88,12 @@ class Leaderboard:
             if force
             else ELeaderboardUploadScoreMethod.k_ELeaderboardUploadScoreMethodKeepBest
         )
-        call = self._raw.UploadLeaderboardScore(self.handle, method, score, details)
-        return call.map(self._uploaded)
+        raw = self._raw
+        return _raw.mapped(
+            raw,
+            lambda: raw.UploadLeaderboardScore(self.handle, method, score, details),
+            self._uploaded,
+        )
 
     def entries(self, first: int = 1, last: int = 10) -> CallResult[list[LeaderboardEntry]]:
         """The entries ranked first to last, from 1."""
@@ -107,8 +112,10 @@ class Leaderboard:
 
     def user_entries(self, users: Sequence[SteamID | int]) -> CallResult[list[LeaderboardEntry]]:
         """The entries of these users, at most 100; users without one are left out."""
-        call = self._raw.DownloadLeaderboardEntriesForUsers(self.handle, users)
-        return call.map(self._entries)
+        raw = self._raw
+        return _raw.mapped(
+            raw, lambda: raw.DownloadLeaderboardEntriesForUsers(self.handle, users), self._entries
+        )
 
     def _setting(self, value: int) -> int:
         # Steam reports 0, "none", for a handle it does not know.
@@ -117,8 +124,12 @@ class Leaderboard:
         return value
 
     def _download(self, request: int, start: int, end: int) -> CallResult[list[LeaderboardEntry]]:
-        call = self._raw.DownloadLeaderboardEntries(self.handle, request, start, end)
-        return call.map(self._entries)
+        raw = self._raw
+        return _raw.mapped(
+            raw,
+            lambda: raw.DownloadLeaderboardEntries(self.handle, request, start, end),
+            self._entries,
+        )
 
     def _entries(self, downloaded: LeaderboardScoresDownloaded_t) -> list[LeaderboardEntry]:
         # The entries handle is Steam's, so this runs as the download completes.
@@ -161,15 +172,18 @@ class Leaderboards:
 
     def find(self, name: str) -> CallResult[Leaderboard]:
         """The leaderboard; its result raises SteamError if the app has none of that name."""
-        call = self._raw.FindLeaderboard(name)
-        return call.map(self._found(name, f"Steam has no leaderboard {name!r}"))
+        found = self._found(name, f"Steam has no leaderboard {name!r}")
+        return _raw.mapped(self._raw, lambda: self._raw.FindLeaderboard(name), found)
 
     def find_or_create(
         self, name: str, sort_method: SortMethod, display_type: DisplayType
     ) -> CallResult[Leaderboard]:
         """The leaderboard, created with these settings if the app has none of that name."""
-        call = self._raw.FindOrCreateLeaderboard(name, sort_method, display_type)
-        return call.map(self._found(name, f"Steam could not find or create leaderboard {name!r}"))
+        raw = self._raw
+        found = self._found(name, f"Steam could not find or create leaderboard {name!r}")
+        return _raw.mapped(
+            raw, lambda: raw.FindOrCreateLeaderboard(name, sort_method, display_type), found
+        )
 
     def _found(self, name: str, missing: str) -> Callable[[LeaderboardFindResult_t], Leaderboard]:
         def found(result: LeaderboardFindResult_t) -> Leaderboard:
