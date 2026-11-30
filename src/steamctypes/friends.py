@@ -1,24 +1,23 @@
 """The user and their friends."""
 
 from dataclasses import dataclass
-from enum import IntEnum
 from typing import Literal
 
 from steamctypes._generated.enums import EFriendFlags, EPersonaState
 from steamctypes._generated.interfaces import UserInterfaces
 from steamctypes.errors import SteamError
-from steamctypes.types import SteamID
+from steamctypes.types import SteamEnum, SteamID
 
-# A game id holds an app id in its low 24 bits and its type in the 8 above. Only type 0, a Steam
-# app, has a real app id: a shortcut to a non-Steam game has 0 there.
+# A game id holds an app id in its low 24 bits and its type in the 8 above. An app and a mod of
+# one carry the app's id there; a shortcut to a non-Steam game carries 0.
 _APP_ID_MASK = 0xFF_FFFF
 _TYPE_SHIFT = 24
 _TYPE_MASK = 0xFF
-_TYPE_APP = 0
+_TYPE_SHORTCUT = 2
 _AVATAR_LOADING = -1  # the image handle while Steam fetches an avatar
 
 
-class PersonaState(IntEnum):
+class PersonaState(SteamEnum):
     OFFLINE = EPersonaState.k_EPersonaStateOffline
     ONLINE = EPersonaState.k_EPersonaStateOnline
     BUSY = EPersonaState.k_EPersonaStateBusy
@@ -102,7 +101,7 @@ class Friends:
         playing, game = raw.GetFriendGamePlayed(user)
         lobby = game.m_steamIDLobby.m_steamid
         game_id = game.m_gameID.m_ulGameID
-        in_app = playing and (game_id >> _TYPE_SHIFT) & _TYPE_MASK == _TYPE_APP
+        in_app = playing and (game_id >> _TYPE_SHIFT) & _TYPE_MASK != _TYPE_SHORTCUT
         return Friend(
             steam_id=SteamID(int(user)),
             name=raw.GetFriendPersonaName(user),

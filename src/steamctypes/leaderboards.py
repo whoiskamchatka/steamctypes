@@ -2,7 +2,6 @@
 
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
-from enum import IntEnum
 
 from steamctypes import _raw
 from steamctypes._dispatch import CallResult
@@ -20,18 +19,18 @@ from steamctypes._generated.structs import (
     LeaderboardScoreUploaded_t,
 )
 from steamctypes.errors import SteamError
-from steamctypes.types import SteamID
+from steamctypes.types import SteamEnum, SteamID
 
 # The most details an entry has, k_cLeaderboardDetailsMax in the SDK.
 _DETAILS_MAX = 64
 
 
-class SortMethod(IntEnum):
+class SortMethod(SteamEnum):
     ASCENDING = ELeaderboardSortMethod.k_ELeaderboardSortMethodAscending
     DESCENDING = ELeaderboardSortMethod.k_ELeaderboardSortMethodDescending
 
 
-class DisplayType(IntEnum):
+class DisplayType(SteamEnum):
     NUMERIC = ELeaderboardDisplayType.k_ELeaderboardDisplayTypeNumeric
     SECONDS = ELeaderboardDisplayType.k_ELeaderboardDisplayTypeTimeSeconds
     MILLISECONDS = ELeaderboardDisplayType.k_ELeaderboardDisplayTypeTimeMilliSeconds

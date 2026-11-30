@@ -1,6 +1,7 @@
 """Value types shared across the API."""
 
 import operator
+from enum import IntEnum
 from typing import NoReturn, Self
 
 from steamctypes._generated.constants import (
@@ -11,6 +12,19 @@ from steamctypes._generated.constants import (
 from steamctypes._generated.enums import EAccountType, EUniverse
 
 _MAX = (1 << 64) - 1
+
+
+class SteamEnum(IntEnum):
+    """Values the Steam client reports. One added after this SDK becomes UNKNOWN_<value>."""
+
+    @classmethod
+    def _missing_(cls, value: object) -> Self | None:
+        if not isinstance(value, int):
+            return None
+        member = int.__new__(cls, value)
+        member._name_ = f"UNKNOWN_{value}"
+        member._value_ = value
+        return member
 
 
 class SteamID:

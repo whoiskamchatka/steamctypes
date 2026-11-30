@@ -11,11 +11,12 @@ from steamctypes._generated.enums import (
 )
 from steamctypes._generated.interfaces import UserInterfaces
 from steamctypes.errors import SteamError
+from steamctypes.types import SteamEnum
 
 _ON_AC_POWER = 255  # what Steam reports instead of a battery level
 
 
-class SteamHardware(IntEnum):
+class SteamHardware(SteamEnum):
     NONE = ESteamHardwareType.k_ESteamHardwareTypeNone
     STEAM_DECK = ESteamHardwareType.k_ESteamHardwareTypeSteamDeck
     STEAM_MACHINE = ESteamHardwareType.k_ESteamHardwareTypeSteamMachine
