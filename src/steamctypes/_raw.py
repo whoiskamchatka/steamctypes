@@ -202,6 +202,11 @@ def data(array: ctypes.Array[ctypes.c_ubyte] | None, count: int | None = None) -
     return b"" if array is None else bytes(array)[: _written(array, count)]
 
 
+def address(pointer: Any) -> int | None:
+    """The address a typed pointer holds, or None for NULL."""
+    return ctypes.cast(pointer, ctypes.c_void_p).value
+
+
 def contents(pointer: Any) -> Any:
     """The struct a returned pointer points to, or None for NULL."""
     return pointer.contents if pointer else None

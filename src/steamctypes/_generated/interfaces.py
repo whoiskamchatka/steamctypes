@@ -8334,7 +8334,7 @@ class SteamNetworkingIdentityMethods(_raw.Functions):
     def GetGenericBytes(self, this: structs.SteamNetworkingIdentity) -> tuple[int | None, int]:
         _cbLen = ctypes.c_int()
         _result = self._call("SteamAPI_SteamNetworkingIdentity_GetGenericBytes", this, _cbLen)
-        return _result, _cbLen.value
+        return _raw.address(_result), _cbLen.value
 
     def IsEqualTo(
         self, this: structs.SteamNetworkingIdentity, x: structs.SteamNetworkingIdentity

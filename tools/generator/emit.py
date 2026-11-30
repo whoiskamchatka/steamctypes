@@ -651,17 +651,24 @@ class _MethodWriter:
         if returns == Primitive("void"):
             return None
         resolved = self.resolve(returns)
-        if isinstance(resolved, Pointer) and isinstance(resolved.target, Named):
-            target = resolved.target
-            if target.kind is NamedKind.STRUCT:
-                struct = f"structs.{identifier(target.name)}"
-                return f"_raw.contents({self.result})", f"{struct} | None"
-            if target.kind is NamedKind.INTERFACE:
-                if target.name not in self.interfaces:
-                    raise EmitError(f"{self.where}: returns {target.name}, which has no class")
-                cls = identifier(target.name)
-                # Quoted: the class may come later in the module.
-                return f"self._object({cls}, {self.result})", f'"{cls} | None"'
+        if isinstance(resolved, Pointer):
+            match self.resolve(resolved.target):
+                case Named(name=name, kind=NamedKind.STRUCT):
+                    struct = f"structs.{identifier(name)}"
+                    return f"_raw.contents({self.result})", f"{struct} | None"
+                case Named(name=name, kind=NamedKind.INTERFACE):
+                    if name not in self.interfaces:
+                        raise EmitError(f"{self.where}: returns {name}, which has no class")
+                    cls = identifier(name)
+                    # Quoted: the class may come later in the module.
+                    return f"self._object({cls}, {self.result})", f'"{cls} | None"'
+                case Primitive(name="void" | "char") | Named(kind=NamedKind.OPAQUE):
+                    pass  # ctypes returns these as an int or bytes already
+                case Primitive():
+                    # ctypes returns a typed pointer as a pointer object; keep the address.
+                    return f"_raw.address({self.result})", "int | None"
+                case target:
+                    raise EmitError(f"{self.where}: no Python form for returning a {target}")
         scalar = self.scalar(returns)
         if scalar.steam_id:
             return f"SteamID({self.result})", scalar.annotation

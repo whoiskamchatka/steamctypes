@@ -4,7 +4,7 @@ from typing import Any
 import pytest
 
 from tools.generator.constants import evaluate
-from tools.generator.ctype import TypeResolver, UnknownTypesError, parse_type
+from tools.generator.ctype import TypeResolver, TypeSyntaxError, UnknownTypesError, parse_type
 from tools.generator.load import build_api
 from tools.generator.model import (
     Accessor,
@@ -170,6 +170,8 @@ def test_type_mapper() -> None:
     for text, ctype in expected.items():
         assert resolver.resolve(parse_type(text), text) == ctype
     resolver.check()
+    with pytest.raises(TypeSyntaxError, match="more than one dimension"):
+        parse_type("uint8 [2][8]")
 
     resolver.resolve(parse_type("Gadget_t *"), "a field")
     resolver.resolve(parse_type("EGizmo"), "a parameter")
