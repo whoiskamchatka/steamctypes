@@ -227,3 +227,27 @@ def test_shutdown_settles_pending_calls(steam: Steam, fake: FakeSteamLibrary) ->
         steam.shutdown()
     assert settled == ["SteamAPI_Shutdown"]  # the callbacks ran after it
     assert [str(error) for error in group.value.exceptions] == ["done callback failed"]
+
+
+def test_every_done_callback_of_a_mapped_result_runs(steam: Steam, fake: FakeSteamLibrary) -> None:
+    handle, found = find(steam, fake)
+    board = found.map(lambda result: result.m_hSteamLeaderboard)
+    ran: list[str] = []
+
+    def failing(call: CallResult[int]) -> None:
+        ran.append("failing")
+        raise RuntimeError("handler failed")
+
+    def later(call: CallResult[int]) -> None:
+        ran.append("later")
+
+    board.add_done_callback(failing)
+    board.add_done_callback(later)
+    fake.complete_call(
+        handle, LeaderboardFindResult_t(m_hSteamLeaderboard=5, m_bLeaderboardFound=1)
+    )
+    with pytest.raises(ExceptionGroup) as raised:
+        steam.run_callbacks()
+    assert raised.group_contains(RuntimeError, match="handler failed", depth=2)
+    assert ran == ["failing", "later"]
+    assert board.result() == 5

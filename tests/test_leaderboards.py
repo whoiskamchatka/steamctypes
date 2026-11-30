@@ -1,11 +1,13 @@
 """steam.leaderboards against the fake library."""
 
 import ctypes
-from typing import TYPE_CHECKING
+import threading
+from collections.abc import Callable
+from typing import TYPE_CHECKING, Any
 
 import pytest
 
-from steamctypes import Steam, SteamError, SteamID
+from steamctypes import CallResult, Steam, SteamError, SteamID
 from steamctypes.constants import k_UGCHandleInvalid
 from steamctypes.enums import ELeaderboardDataRequest, ELeaderboardUploadScoreMethod
 from steamctypes.leaderboards import Leaderboard, LeaderboardEntry, UploadedScore
@@ -111,3 +113,49 @@ def test_a_leaderboard_steam_does_not_know(steam: Steam, fake: FakeSteamLibrary)
     board = Leaderboard(steam.raw.ISteamUserStats, 0xDEAD, "Gone")
     with pytest.raises(SteamError, match=r"does not know Leaderboard\('Gone'\)"):
         _ = board.sort_method
+
+
+def test_entries_are_read_when_another_thread_runs_the_frame(
+    steam: Steam, fake: FakeSteamLibrary, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The game runs frames on another thread, which is waiting as the download starts.
+    pump = threading.Thread(target=steam.run_callbacks)
+
+    def download(this: int, board: int, request: int, start: int, end: int) -> int:
+        fake.complete_call(
+            503,
+            LeaderboardScoresDownloaded_t(
+                m_hSteamLeaderboard=BOARD, m_hSteamLeaderboardEntries=77, m_cEntryCount=1
+            ),
+        )
+        pump.start()
+        return 503
+
+    def entry(
+        this: int,
+        entries: int,
+        index: int,
+        out: "_Pointer[LeaderboardEntry_t]",
+        details: "_Pointer[ctypes.c_int32]",
+        capacity: int,
+    ) -> bool:
+        if fake.payload is None:  # the download was freed
+            return False
+        out.contents.m_steamIDUser.m_steamid = FIRST_USER
+        out.contents.m_nGlobalRank, out.contents.m_nScore = 1, 1000
+        out.contents.m_hUGC = k_UGCHandleInvalid
+        return True
+
+    unmapped = CallResult[Any].map
+
+    def map_late(call: CallResult[Any], fn: Callable[[Any], Any]) -> CallResult[Any]:
+        pump.join(timeout=0.5)  # the frame would deliver the download here if it could run
+        return unmapped(call, fn)
+
+    fake.define(PREFIX + "DownloadLeaderboardEntries", download)
+    fake.define(PREFIX + "GetDownloadedLeaderboardEntry", entry)
+    monkeypatch.setattr(CallResult, "map", map_late)
+
+    top = Leaderboard(steam.raw.ISteamUserStats, BOARD, "Feet Traveled").entries(1, 1)
+    pump.join()
+    assert top.result() == [LeaderboardEntry(SteamID(FIRST_USER), 1, 1000, (), ugc=None)]

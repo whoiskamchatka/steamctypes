@@ -4,6 +4,7 @@ import functools
 from dataclasses import dataclass
 from datetime import UTC, datetime
 
+from steamctypes import _raw
 from steamctypes._dispatch import CallResult
 from steamctypes._generated.enums import EResult
 from steamctypes._generated.interfaces import UserInterfaces
@@ -108,7 +109,8 @@ class Stats:
 
     def global_achievement_percentages(self) -> CallResult[dict[str, float]]:
         """The percentage of players who unlocked each achievement, by API name."""
-        return self._raw.RequestGlobalAchievementPercentages().map(self._percentages)
+        raw = self._raw
+        return _raw.mapped(raw, raw.RequestGlobalAchievementPercentages, self._percentages)
 
     def _percentages(self, ready: GlobalAchievementPercentagesReady_t) -> dict[str, float]:
         _check(

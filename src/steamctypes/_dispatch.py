@@ -84,9 +84,11 @@ class CallResult(Generic[T]):
     def map(self, fn: Callable[[T], U]) -> "CallResult[U]":
         """The same call with fn applied to its result.
 
-        fn runs when the call completes, on the thread that delivers it, or right away if it
-        already has. If fn reads what Steam keeps only briefly, map the call as soon as it is
-        made. An exception from fn raises from result().
+        fn runs when the call completes, on the thread that runs the frame, or right away if it
+        already has. A frame on another thread can complete the call before map() is called, so
+        if fn reads what Steam keeps only briefly, run the frames on the thread that makes the
+        call. The high-level API maps its own calls safely. An exception from fn raises from
+        result().
         """
         mapped: _Pending[U] = _Pending()
 
@@ -95,8 +97,15 @@ class CallResult(Generic[T]):
                 value, error = fn(call.result()), None
             except Exception as failure:
                 value, error = None, failure
+            # finish() hands the callbacks over only once, so each one runs whatever the others do.
+            errors: list[Exception] = []
             for callback in mapped.finish(value, error):
-                callback()
+                try:
+                    callback()
+                except Exception as failure:
+                    errors.append(failure)
+            if errors:
+                raise ExceptionGroup("done callbacks raised exceptions", errors)
 
         self.add_done_callback(convert)
         return CallResult(mapped, self._dispatcher)
@@ -139,8 +148,9 @@ class Dispatcher:
         self._warned_results: set[type[ctypes.Structure]] = set()
         # Held while a frame drains the queue and while a call registers its handle, so no frame
         # can consume a completion whose handle is not registered yet. Subscriptions and close()
-        # take it too, so nothing is added after close() clears it.
-        self._frame = threading.Lock()
+        # take it too, so nothing is added after close() clears it. Reentrant for
+        # holding_frames(), which registers a call while holding it.
+        self._frame = threading.RLock()
         self._runner: int | None = None  # the thread running a frame
         self._closed = False
         # Synchronous calls into Steam do not take the frame lock, so calls on several threads
@@ -192,6 +202,12 @@ class Dispatcher:
             else:
                 self._pending[handle] = struct, pending
         return result, CallResult(pending, self)
+
+    @contextlib.contextmanager
+    def holding_frames(self) -> Generator[None]:
+        """Keep other threads from running a frame, so a call made inside cannot complete yet."""
+        with self._frame_lock():
+            yield
 
     def in_handler(self) -> bool:
         return self._runner == threading.get_ident()
