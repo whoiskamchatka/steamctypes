@@ -92,3 +92,5 @@ def test_save_files_round_trip(steam: Steam, fake: FakeSteamLibrary) -> None:
         steam.cloud.read("save1.dat")
     with pytest.raises(SteamError, match=r"could not write 'big.dat'"):
         steam.cloud.write("big.dat", bytes(2048))
+    with pytest.raises(TypeError):
+        steam.cloud.write("save1.dat", 5)  # pyright: ignore[reportArgumentType]

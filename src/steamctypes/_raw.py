@@ -176,7 +176,8 @@ def array(ctype: Any, values: Sequence[Any]) -> ctypes.Array[Any]:
 
 
 def buffer(value: Bytes) -> ctypes.Array[ctypes.c_ubyte]:
-    data = bytes(value)
+    # bytes(5) would be five zero bytes; memoryview() refuses anything that is not a buffer.
+    data = memoryview(value).tobytes()
     return (ctypes.c_ubyte * len(data)).from_buffer_copy(data)
 
 
