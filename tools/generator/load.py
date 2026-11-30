@@ -10,6 +10,7 @@ from tools.generator import constants
 from tools.generator.classify import classify_params
 from tools.generator.ctype import INTEGER_TYPES, TypeResolver
 from tools.generator.model import (
+    AccessorKind,
     Api,
     Constant,
     CType,
@@ -35,9 +36,22 @@ def load_api(sdk_path: Path) -> Api:
 
 
 def build_api(data: Mapping[str, Any], overrides: Mapping[str, Any]) -> Api:
-    api = _resolve_types(apply_overrides(parse_api(data), overrides))
+    api = _without_game_servers(_resolve_types(apply_overrides(parse_api(data), overrides)))
     _check_references(api)
     return classify_params(_evaluate_constants(api), overrides.get("params", {}))
+
+
+def _without_game_servers(api: Api) -> Api:
+    """Mark unsupported the interfaces that only a game server session, never started, reaches."""
+    interfaces = tuple(
+        replace(interface, unsupported="only a game server session reaches it")
+        if not interface.unsupported
+        and interface.accessors
+        and all(a.kind is AccessorKind.GAME_SERVER for a in interface.accessors)
+        else interface
+        for interface in api.interfaces
+    )
+    return replace(api, interfaces=interfaces)
 
 
 def _resolve_types(api: Api) -> Api:

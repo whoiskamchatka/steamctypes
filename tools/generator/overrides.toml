@@ -222,8 +222,10 @@ pArrayItemDefs = { out_array_count = "unArrayLength" }
 pCurrentPrices = { out_array_count = "unArrayLength" }
 pBasePrices = { out_array_count = "unArrayLength" }
 
-# Interfaces the caller would have to implement as C++ objects with vtables.
+# Interfaces the caller would have to implement as C++ objects with vtables, and ISteamClient,
+# which no accessor in the flat API returns.
 [unsupported]
+ISteamClient = "no accessor in the flat API"
 ISteamMatchmakingServerListResponse = "callback interface implemented by the caller"
 ISteamMatchmakingPingResponse = "callback interface implemented by the caller"
 ISteamMatchmakingPlayersResponse = "callback interface implemented by the caller"
@@ -531,12 +533,6 @@ list = { role = "out_array", count = "return" }
 
 [params.SteamAPI_ISteamNetworkingUtils_GetConfigValue]
 pResult = { role = "out_buffer", size = "cbResult" }
-
-[params.SteamAPI_ISteamGameServer_GetAuthSessionTicket]
-pTicket = { role = "out_buffer", count = "pcbTicket" }
-
-[params.SteamAPI_ISteamGameServer_GetNextOutgoingPacket]
-pOut = { role = "out_buffer", count = "return" }
 
 # Annotated outputs whose length written is the return value.
 [params.SteamAPI_ISteamInput_GetConnectedControllers]
