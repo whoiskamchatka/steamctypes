@@ -6,7 +6,7 @@ import shutil
 import subprocess
 import sys
 from collections import Counter
-from collections.abc import Callable, Iterable, Iterator, Mapping
+from collections.abc import Callable, Iterable, Iterator, Mapping, Set
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
@@ -18,6 +18,7 @@ from tools.generator.model import (
     CType,
     Function,
     FunctionPointer,
+    Interface,
     Named,
     NamedKind,
     Pack,
@@ -433,14 +434,20 @@ class _MethodWriter:
     """
 
     def __init__(
-        self, api: Api, refs: _Refs, owner: str, function: Function, this: str | None = None
+        self,
+        api: Api,
+        refs: _Refs,
+        owner: str,
+        function: Function,
+        interfaces: Set[str],
+        this: str | None = None,
     ) -> None:
         prefix = f"SteamAPI_{owner}_"
         if not function.flat_name.startswith(prefix):
             raise EmitError(f"{function.flat_name} does not start with {prefix}")
         self.typedefs = {t.name: t.type for t in api.typedefs}
         self.structs = {s.qualified_name: s for s in api.structs}
-        self.interfaces = {i.name for i in api.interfaces if not i.unsupported}
+        self.interfaces = interfaces  # the interface classes the module defines
         self.refs = refs
         self.function = function
         self.where = function.flat_name
@@ -784,13 +791,39 @@ class _MethodWriter:
         ]
 
 
+def _reachable(api: Api) -> list[Interface]:
+    """The supported interfaces a user session reaches: by an accessor, or as a method returns them.
+
+    An interface that a user session cannot reach is an error, so a new SDK cannot drop one
+    silently.
+    """
+    supported = {i.name: i for i in api.interfaces if not i.unsupported}
+    user_kinds = (AccessorKind.USER, AccessorKind.GLOBAL)
+    reached = {n for n, i in supported.items() if any(a.kind in user_kinds for a in i.accessors)}
+    pending = list(reached)
+    while pending:
+        for method in supported[pending.pop()].methods:
+            returns = method.returns
+            if isinstance(returns, Pointer) and isinstance(returns.target, Named):
+                name = returns.target.name
+                if name in supported and name not in reached:
+                    reached.add(name)
+                    pending.append(name)
+    if unreached := sorted(supported.keys() - reached):
+        raise EmitError(
+            f"a user session cannot reach {', '.join(unreached)}; give a reason in [unsupported]"
+        )
+    return list(supported.values())
+
+
 def _interfaces_module(api: Api, constants: Mapping[str, int]) -> str:
     refs = _Refs("typedefs.", "structs.", constants)
     lines: list[str] = []
     uses: set[str] = set()
-    supported = [i for i in api.interfaces if not i.unsupported]
+    supported = _reachable(api)
+    names = {i.name for i in supported}
     for interface in supported:
-        writers = [_MethodWriter(api, refs, interface.name, m) for m in interface.methods]
+        writers = [_MethodWriter(api, refs, interface.name, m, names) for m in interface.methods]
         _check_unique((w.name for w in writers), f"methods of {interface.name}")
         lines += [f"class {identifier(interface.name)}(_raw.Interface):", "    __slots__ = ()", ""]
         for writer in writers:
@@ -800,7 +833,9 @@ def _interfaces_module(api: Api, constants: Mapping[str, int]) -> str:
     with_methods = [s for s in api.structs if s.methods]
     for struct in with_methods:
         name = identifier(struct.qualified_name)
-        writers = [_MethodWriter(api, refs, name, m, f"structs.{name}") for m in struct.methods]
+        writers = [
+            _MethodWriter(api, refs, name, m, names, f"structs.{name}") for m in struct.methods
+        ]
         _check_unique((w.name for w in writers), f"methods of {struct.qualified_name}")
         lines += [f"class {name}Methods(_raw.Functions):", "    __slots__ = ()", ""]
         for writer in writers:

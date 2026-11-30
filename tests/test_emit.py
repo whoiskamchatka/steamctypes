@@ -4,13 +4,14 @@ import importlib
 import os
 import subprocess
 import sys
+from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any
 
 import pytest
 
-from tools.generator.emit import compare_files, generate, write_files
+from tools.generator.emit import EmitError, compare_files, generate, write_files
 from tools.generator.model import (
     Accessor,
     AccessorKind,
@@ -170,6 +171,13 @@ def test_generation_is_deterministic() -> None:
         for seed in ("1", "2")
     }
     assert len(outputs) == 1
+
+
+def test_an_interface_no_session_reaches_stops_generation() -> None:
+    # A new SDK may add an interface that only a missing accessor would return.
+    hidden = Interface("ISteamHidden", "STEAMHIDDEN_INTERFACE_V001", (), ())
+    with pytest.raises(EmitError, match="cannot reach ISteamHidden"):
+        generate(replace(API, interfaces=(*API.interfaces, hidden)), LOCK)
 
 
 def test_structs_have_platform_sizes(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
