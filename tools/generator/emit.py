@@ -615,7 +615,6 @@ class _MethodWriter:
                     scalar = self.scalar(target)
                     self.outputs.append((self.read(local, scalar), scalar.annotation))
             case Role.OUT_STRING:
-                self.uses.add("ctypes")
                 capacity = self.capacity(param)
                 self.prepare.append(f"{local} = _raw.out_array(ctypes.c_char, {capacity})")
                 self.args.append(local)
@@ -629,7 +628,6 @@ class _MethodWriter:
                     sized = self.params.get(param.size or "")
                     if sized is None or sized.role is not Role.CAPACITY:
                         raise EmitError(f"{self.where}({param.name}): bytes need a capacity")
-                    self.uses.add("ctypes")
                     element = f"ctypes.sizeof({ctype})"
                     # Steam may write as many bytes as it is told, so it is told only whole
                     # elements: those are all the array has room for.
@@ -644,7 +642,6 @@ class _MethodWriter:
                     elements = f"_raw.steam_ids({elements})"
                 self.outputs.append((elements, f"list[{scalar.annotation}]"))
             case Role.OUT_BUFFER:
-                self.uses.add("ctypes")
                 capacity = self.capacity(param)
                 self.prepare.append(f"{local} = _raw.out_array(ctypes.c_ubyte, {capacity})")
                 self.args.append(local)
@@ -866,7 +863,7 @@ def _interfaces_module(api: Api, constants: Mapping[str, int]) -> str:
         "",
     ]
     lines += _exports([*classes, "UserInterfaces"])
-    imports = ["import ctypes"] if "ctypes" in uses else []
+    imports = ["import ctypes"] if "ctypes." in "\n".join(lines) else []
     imports += ["from collections.abc import Sequence"] if "Sequence" in uses else []
     imports += ["", "from steamctypes import _raw"] if imports else ["from steamctypes import _raw"]
     imports += ["from steamctypes._dispatch import CallResult"] if "CallResult" in uses else []

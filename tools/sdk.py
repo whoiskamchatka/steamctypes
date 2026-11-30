@@ -15,12 +15,17 @@ LOCK_PATH = REPO_ROOT / "sdk.lock"
 
 JSON_PATH = "public/steam/steam_api.json"
 REDIST_DIR = "redistributable_bin"
+# The steam_api library in each redistributable_bin folder. steamctypes._loader has the same
+# table; the generator must not import steamctypes, which it generates.
+LIBRARIES = {
+    "win64": "steam_api64.dll",
+    "linux64": "libsteam_api.so",
+    "linuxarm64": "libsteam_api.so",
+    "osx": "libsteam_api.dylib",
+}
 LOCKED_FILES = (
     JSON_PATH,
-    f"{REDIST_DIR}/win64/steam_api64.dll",
-    f"{REDIST_DIR}/linux64/libsteam_api.so",
-    f"{REDIST_DIR}/linuxarm64/libsteam_api.so",
-    f"{REDIST_DIR}/osx/libsteam_api.dylib",
+    *(f"{REDIST_DIR}/{folder}/{name}" for folder, name in LIBRARIES.items()),
 )
 
 # Readme.txt is a changelog, newest release first. Each release starts with a line such as

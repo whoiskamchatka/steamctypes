@@ -40,10 +40,10 @@ class CallResultError(SteamError):
     def __init__(self, reason: int, message: str | None = None) -> None:
         super().__init__(reason, message)  # for pickling, as in SteamInitError
         self.reason = reason
-        self._message = message
+        self.message = message
 
     def __str__(self) -> str:
-        return self._message or f"the Steam API call failed with reason {self.reason}"
+        return self.message or f"the Steam API call failed with reason {self.reason}"
 
 
 class SteamWarning(UserWarning):

@@ -166,10 +166,13 @@ class Dispatcher:
             self._subscribers.setdefault(struct, []).append(handler)
 
     def unsubscribe(self, struct: type[ctypes.Structure], handler: Handler) -> None:
-        handlers = self._subscribers.get(struct, [])
-        if handler not in handlers:
-            raise ValueError(f"{handler!r} is not subscribed to {struct.__name__}")
-        handlers.remove(handler)
+        with self._frame_lock():
+            if self._closed:
+                raise SteamError("Steam has been shut down")
+            handlers = self._subscribers.get(struct, [])
+            if handler not in handlers:
+                raise ValueError(f"{handler!r} is not subscribed to {struct.__name__}")
+            handlers.remove(handler)
 
     def async_call(self, function: str, struct: type[S], *args: object) -> CallResult[S]:
         """Make a flat API call that returns a SteamAPICall_t and track its result in struct."""

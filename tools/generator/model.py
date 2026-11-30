@@ -59,7 +59,6 @@ CType = Primitive | Named | Pointer | Array | FunctionPointer | Union
 class Field:
     name: str | None  # None for an anonymous union
     type: CType
-    private: bool = False
 
 
 class AnnotationKind(enum.Enum):

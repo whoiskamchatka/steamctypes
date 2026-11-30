@@ -24,6 +24,7 @@ from tools.generator.model import Api, Struct, Union
 from tools.generator.overrides import OverrideError
 from tools.generator.parser import SchemaError
 from tools.sdk import (
+    LIBRARIES,
     LOCK_PATH,
     REDIST_DIR,
     REPO_ROOT,
@@ -39,19 +40,13 @@ SNAPSHOT_DIR = ABI_DIR / "snapshots"
 STUBS_DIR = ABI_DIR / "include"
 
 
-@dataclass(frozen=True)
-class Platform:
-    # Every triple must give the same snapshot: the macOS library is universal.
-    triples: tuple[str, ...]
-    library: str  # in the redistributable_bin folder named like the platform
-
-
-# Named like the SDK's redistributable_bin folders.
-PLATFORMS: Mapping[str, Platform] = {
-    "win64": Platform(("x86_64-pc-windows-msvc",), "steam_api64.dll"),
-    "linux64": Platform(("x86_64-unknown-linux-gnu",), "libsteam_api.so"),
-    "linuxarm64": Platform(("aarch64-unknown-linux-gnu",), "libsteam_api.so"),
-    "osx": Platform(("x86_64-apple-macos11", "arm64-apple-macos11"), "libsteam_api.dylib"),
+# The clang targets of each platform, named like the SDK's redistributable_bin folders. Every
+# target of a platform must give the same snapshot: the macOS library is universal.
+PLATFORMS: Mapping[str, tuple[str, ...]] = {
+    "win64": ("x86_64-pc-windows-msvc",),
+    "linux64": ("x86_64-unknown-linux-gnu",),
+    "linuxarm64": ("aarch64-unknown-linux-gnu",),
+    "osx": ("x86_64-apple-macos11", "arm64-apple-macos11"),
 }
 
 # Together they declare every function and define every struct the SDK defines.
@@ -242,15 +237,14 @@ def measure(api: Api, sdk: Path, clang: str) -> dict[str, Snapshot]:
         raise ProbeError(f"UNMEASURED names structs the API does not have: {', '.join(stale)}")
     structs = [s for s in api.structs if s.qualified_name not in UNMEASURED]
     snapshots: dict[str, Snapshot] = {}
-    for folder, platform in PLATFORMS.items():
-        library = sdk / REDIST_DIR / folder / platform.library
+    for folder, triples in PLATFORMS.items():
+        library = sdk / REDIST_DIR / folder / LIBRARIES[folder]
         first, *others = (
-            _measure_triple(api, structs, clang, triple, sdk, library)
-            for triple in platform.triples
+            _measure_triple(api, structs, clang, triple, sdk, library) for triple in triples
         )
-        for triple, other in zip(platform.triples[1:], others, strict=True):
+        for triple, other in zip(triples[1:], others, strict=True):
             if other != first:
-                raise ProbeError(f"{platform.triples[0]} and {triple} differ")
+                raise ProbeError(f"{triples[0]} and {triple} differ")
         snapshots[folder] = first
     return snapshots
 
