@@ -6,7 +6,7 @@ import subprocess
 import sys
 from pathlib import Path
 from types import SimpleNamespace
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pytest
 
@@ -34,6 +34,9 @@ from tools.generator.model import (
     Union,
 )
 from tools.sdk import REPO_ROOT, Lock
+
+if TYPE_CHECKING:
+    from ctypes import _Pointer  # pyright: ignore[reportPrivateUsage]
 
 UINT8 = Named("uint8", NamedKind.TYPEDEF)
 UINT32 = Named("uint32", NamedKind.TYPEDEF)
@@ -104,6 +107,13 @@ API = Api(
                         ),
                     ),
                     Primitive("float"),
+                ),
+                # ctypes returns a typed pointer as an object, not the address it holds.
+                Function(
+                    "Peek",
+                    "SteamAPI_ISteamWidgets_Peek",
+                    (),
+                    Pointer(UINT8, const=True),
                 ),
             ),
         ),
@@ -215,12 +225,18 @@ def test_interface_methods_convert_arguments_and_outputs(
         result.a = 9
         return 2.5
 
+    peeked = ctypes.create_string_buffer(b"data")
+
+    def peek(this: int) -> "_Pointer[ctypes.c_uint8]":
+        return ctypes.cast(peeked, ctypes.POINTER(ctypes.c_uint8))
+
     native = {
         "SteamAPI_ISteamWidgets_Inspect": inspect,
         "SteamAPI_ISteamWidgets_GetLabel": get_label,
         "SteamAPI_ISteamWidgets_Sum": total,
         "SteamAPI_ISteamWidgets_History": history,
         "SteamAPI_ISteamWidgets_Locate": locate,
+        "SteamAPI_ISteamWidgets_Peek": peek,
     }
     widgets = interfaces.ISteamWidgets(
         SimpleNamespace(native=native, calling=contextlib.nullcontext), 7
@@ -241,3 +257,4 @@ def test_interface_methods_convert_arguments_and_outputs(
     assert widgets.History(36) == (3, [7, 8, 9])
     distance, widget = widgets.Locate()
     assert (distance, widget.a) == (2.5, 9)
+    assert widgets.Peek() == ctypes.addressof(peeked)

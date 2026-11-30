@@ -67,6 +67,9 @@ def parse_type(text: str) -> CType:
         args = () if params in ("", "void") else tuple(map(parse_type, params.split(",")))
         return FunctionPointer(parse_type(match["returns"]), args)
     if match := _ARRAY.fullmatch(text):
+        # The pattern would read char [2][8] as 8 arrays of 2, and its size would still match.
+        if "[" in match["element"]:
+            raise TypeSyntaxError(f"cannot parse C type {text!r}: more than one dimension")
         length = match["length"]
         return Array(parse_type(match["element"]), int(length) if length.isdigit() else length)
     if text.endswith(("*", "&")):
