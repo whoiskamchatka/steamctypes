@@ -135,7 +135,8 @@ def main() -> int:
 
         print("== stats and achievements")
         # Steam may post no UserStatsReceived_t for the stats it loads at startup.
-        report.check("stats load", lambda: pump(steam, stats_loaded(steam)))
+        if spacewar:
+            report.check("stats load", lambda: pump(steam, stats_loaded(steam)))
         report.check("achievements", lambda: steam.stats.achievements())
         if spacewar:
             report.check("NumGames", lambda: steam.stats.get_int("NumGames"))
@@ -208,9 +209,11 @@ def main() -> int:
 
 
 def stats_loaded(steam: Steam) -> Callable[[], bool]:
+    """Whether Spacewar's stats have loaded: reading a stat raises until then."""
+
     def loaded() -> bool:
         try:
-            steam.stats.achievements()
+            steam.stats.get_int("NumGames")
         except SteamError:
             return False
         return True
