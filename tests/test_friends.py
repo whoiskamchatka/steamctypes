@@ -19,12 +19,15 @@ PLAYING = 76561197960265729  # in a lobby of app 480
 AWAY = 76561197960265730  # has a nickname
 SHORTCUT = 76561197960265731  # playing a non-Steam game added to their library
 SHORTCUT_GAME = (0x80ABCDEF << 32) | (2 << 24)  # a game id of type shortcut, app id 0
+MOD = 76561197960265732  # playing a mod of app 70, in a state newer than this SDK
+MOD_GAME = (0x8012345 << 32) | (1 << 24) | 70  # a game id of type mod
+NEW_STATE = 9
 LOBBY = 109775241058543776
 
 
 class FakeFriends:
     def __init__(self, fake: FakeSteamLibrary) -> None:
-        self.names = {PLAYING: "Gabe", AWAY: "Robin", SHORTCUT: "Sam"}
+        self.names = {PLAYING: "Gabe", AWAY: "Robin", SHORTCUT: "Sam", MOD: "Max"}
         self.presence: dict[str, str] = {}
         self.strings: list[ctypes.Array[ctypes.c_char]] = []  # what returned char * point to
         fake.define(ACCESSORS["ISteamFriends"]["user"], lambda: 0xF2E1)
@@ -49,10 +52,10 @@ class FakeFriends:
 
     def count(self, this: int, flags: int) -> int:
         assert flags == EFriendFlags.k_EFriendFlagImmediate
-        return 3
+        return 4
 
     def by_index(self, this: int, index: int, flags: int) -> int:
-        return [PLAYING, AWAY, SHORTCUT][index]
+        return [PLAYING, AWAY, SHORTCUT, MOD][index]
 
     def name(self, this: int, user: int) -> int:
         return self.text(self.names[user])
@@ -61,7 +64,8 @@ class FakeFriends:
         return self.text("Rob" if user == AWAY else None)
 
     def state(self, this: int, user: int) -> int:
-        return PersonaState.AWAY if user == AWAY else PersonaState.ONLINE
+        states = {AWAY: PersonaState.AWAY, MOD: NEW_STATE}
+        return states.get(user, PersonaState.ONLINE)
 
     def level(self, this: int, user: int) -> int:
         return 30 if user == PLAYING else 0  # Steam has not fetched it yet
@@ -69,8 +73,8 @@ class FakeFriends:
     def game(self, this: int, user: int, info: "_Pointer[FriendGameInfo_t]") -> bool:
         if user == AWAY:
             return False
-        if user == SHORTCUT:
-            info.contents.m_gameID.m_ulGameID = SHORTCUT_GAME
+        if user in (SHORTCUT, MOD):
+            info.contents.m_gameID.m_ulGameID = SHORTCUT_GAME if user == SHORTCUT else MOD_GAME
             return True
         info.contents.m_gameID.m_ulGameID = 480
         info.contents.m_steamIDLobby.m_steamid = LOBBY
@@ -90,7 +94,9 @@ def test_friends_and_rich_presence(steam: Steam, fake: FakeSteamLibrary) -> None
         Friend(SteamID(PLAYING), "Gabe", None, PersonaState.ONLINE, 30, 480, SteamID(LOBBY)),
         Friend(SteamID(AWAY), "Robin", "Rob", PersonaState.AWAY, 0, None, None),
         Friend(SteamID(SHORTCUT), "Sam", None, PersonaState.ONLINE, 0, None, None),
+        Friend(SteamID(MOD), "Max", None, PersonaState(NEW_STATE), 0, 70, None),
     ]
+    assert steam.friends.get(MOD).state.name == f"UNKNOWN_{NEW_STATE}"
     steam.friends.set_rich_presence("status", "In the menus")
     assert friends.presence == {"status": "In the menus"}
     with pytest.raises(SteamError, match="refused rich presence 'status'"):
