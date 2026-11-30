@@ -4,8 +4,10 @@ from pathlib import Path
 
 import pytest
 
-from steamctypes._loader import ENV_VAR, find_library, library_name
+from steamctypes._loader import ENV_VAR, LIBRARY_NAMES, find_library, library_name
 from steamctypes.errors import LibraryNotFoundError
+from tools.abi.__main__ import PLATFORMS
+from tools.sdk import LIBRARIES
 
 
 def test_find_library_search_order(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -58,3 +60,8 @@ def test_find_library_search_order(tmp_path: Path, monkeypatch: pytest.MonkeyPat
         LibraryNotFoundError, match=f"(?s)no executable or script folder.*{ENV_VAR}"
     ):
         find_library()
+
+
+def test_the_tools_lock_and_measure_the_libraries_steamctypes_loads() -> None:
+    assert LIBRARY_NAMES == LIBRARIES
+    assert sorted(PLATFORMS) == sorted(LIBRARY_NAMES)

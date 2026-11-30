@@ -237,14 +237,13 @@ class _Parser:
 
     def field(self, value: object, parent: str) -> Field:
         path = f"{parent}[{_label(value, 'fieldname')}]"
+        # "private" marks private C++ members; their layout is the same, so it is not kept. It is
+        # still checked, so a change in what it means fails loudly.
         obj = self.read_object(value, path, {"fieldname", "fieldtype"}, {"private"})
-        private = obj.get("private", False)
-        if not isinstance(private, bool):
+        if not isinstance(obj.get("private", False), bool):
             raise SchemaError(f"{path}.private: expected a boolean")
         return Field(
-            self.text(obj, "fieldname", path),
-            self.ctype(self.text(obj, "fieldtype", path), path),
-            private,
+            self.text(obj, "fieldname", path), self.ctype(self.text(obj, "fieldtype", path), path)
         )
 
     def enum(self, value: object, parent: str, scope: str | None) -> None:

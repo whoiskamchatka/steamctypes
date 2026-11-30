@@ -19,7 +19,7 @@ _FOLDERS = {
     ("darwin", "x86_64"): "osx",
     ("darwin", "arm64"): "osx",
 }
-_NAMES = {
+LIBRARY_NAMES = {
     "win64": "steam_api64.dll",
     "linux64": "libsteam_api.so",
     "linuxarm64": "libsteam_api.so",
@@ -39,7 +39,7 @@ def library_folder() -> str:
 
 
 def library_name() -> str:
-    return _NAMES[library_folder()]
+    return LIBRARY_NAMES[library_folder()]
 
 
 def _search_folders() -> list[Path]:

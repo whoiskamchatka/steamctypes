@@ -20,13 +20,6 @@ def _snapshot(folder: str) -> dict[str, Any]:
     return json.loads((SNAPSHOT_DIR / f"{folder}.json").read_text(encoding="utf-8"))
 
 
-def _platform_snapshot() -> dict[str, Any]:
-    folder = library_folder()
-    if folder not in PLATFORMS:
-        pytest.skip(f"no ABI snapshot for {folder}")
-    return _snapshot(folder)
-
-
 def _type_name(ctype: type[Any] | None, opaque: frozenset[str]) -> str:
     """The name tools/abi gives the C type that a ctypes type stands for."""
     if ctype is None:
@@ -51,7 +44,7 @@ def _type_name(ctype: type[Any] | None, opaque: frozenset[str]) -> str:
 
 
 def test_struct_layouts_match_the_sdk_headers() -> None:
-    snapshot = _platform_snapshot()
+    snapshot = _snapshot(library_folder())
     classes: dict[str, type[ctypes.Structure]] = {
         name: value
         for name, value in vars(structs).items()
@@ -78,7 +71,7 @@ def test_struct_layouts_match_the_sdk_headers() -> None:
 
 
 def test_function_signatures_match_the_sdk_headers() -> None:
-    snapshot = _platform_snapshot()
+    snapshot = _snapshot(library_folder())
     # The headers only declare the unmeasured structs, so pointers to them are opaque there.
     opaque = frozenset(identifier(name) for name in snapshot["unmeasured"])
     assert set(PROTOTYPES) == set(snapshot["functions"])
