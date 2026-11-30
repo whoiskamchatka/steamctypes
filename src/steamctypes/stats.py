@@ -29,9 +29,9 @@ class Achievement:
 class Stats:
     """The user's achievements and stats, as the app defines them on the Steamworks site.
 
-    Steam loads them as the session starts and they raise SteamError until it has. It may post
-    no UserStatsReceived_t for that load, so do not wait for one. Changes reach Steam's servers
-    only through store().
+    Steam loads them as the session starts. Until it has, achievements() is empty and the other
+    methods raise SteamError. It may post no UserStatsReceived_t for that load, so do not wait for
+    one. Changes reach Steam's servers only through store().
     """
 
     __slots__ = ("_raw",)
@@ -40,6 +40,7 @@ class Stats:
         self._raw = raw.ISteamUserStats
 
     def achievements(self) -> list[Achievement]:
+        """Every achievement of the app; none until the stats have loaded."""
         raw = self._raw
         return [
             self.achievement(raw.GetAchievementName(i)) for i in range(raw.GetNumAchievements())
