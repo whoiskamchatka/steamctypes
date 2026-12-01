@@ -20,6 +20,6 @@ API; the SDK version is not part of it.
 | New features, such as Pythonic wrappers for more interfaces | Minor |
 | Bug fixes | Patch, such as 0.1.0 to 0.1.1 |
 
-Before 1.0.0, a minor release may also change the Python API in incompatible ways; the release
-notes list every such change. To stay on one SDK version, pin steamctypes to the releases built
+Before 1.0.0, a minor release may also change the Python API in incompatible ways; the
+[changelog](changelog.md) lists every such change. To stay on one SDK version, pin steamctypes to the releases built
 for it.
