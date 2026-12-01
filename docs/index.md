@@ -39,6 +39,7 @@ with Steam() as steam:
 - [User Guide](callbacks.md): callbacks and each area of the API.
 - [API Reference](reference.md): the session, call results, types and exceptions.
 - [Architecture](architecture.md): how the bindings are generated and verified.
+- [Versions](versions.md): which SDK each release supports, and the versioning policy.
 - [Contributing](contributing.md): development setup and regenerating the bindings.
 
 ## Legal

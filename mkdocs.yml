@@ -40,6 +40,7 @@ nav:
       - Raw Interfaces: raw.md
   - API Reference: reference.md
   - Architecture: architecture.md
+  - Versions: versions.md
   - Contributing: contributing.md
 
 markdown_extensions:
