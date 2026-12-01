@@ -69,7 +69,19 @@ uv run python -m tools.abi --check
 2. Update the lock: `uv run python -m tools.sdk lock`.
 3. Regenerate the bindings: `uv run python -m tools.generator`.
 4. Record new snapshots: `uv run python -m tools.abi`.
-5. Run the checks above.
+5. Run the checks above, fix the Pythonic API where they fail, and release a new minor version.
+
+## Releasing
+
+Each release is built for one SDK version. The version follows Semantic Versioning: a new SDK or
+new features raise the minor version, bug fixes the patch version.
+
+1. Set `__version__` in `src/steamctypes/__init__.py`, and add the release to the compatibility
+   table in `docs/versions.md`.
+2. Tag the release with the SDK version in the tag message:
+   `git tag -a v0.1.0 -m "Steamworks SDK 1.65"`.
+3. Title the GitHub release with both versions, such as "steamctypes 0.1.0 (Steamworks SDK
+   1.65)".
 
 ## Live Testing
 

@@ -7,7 +7,8 @@ Pure-Python bindings for the Steamworks API, built on `ctypes`: no compiled exte
 runtime dependencies. Install the package, ship the `steam_api` library with your app, and call
 Steam from Python.
 
-**Documentation:** [whoiskamchatka.github.io/steamctypes](https://whoiskamchatka.github.io/steamctypes/)
+**[Documentation](https://whoiskamchatka.github.io/steamctypes/)**
+
 
 ## How It Works
 
@@ -62,85 +63,40 @@ details.
 
 ## Usage
 
-Start a session with `Steam()`. It loads the `steam_api` library, connects to the running Steam
-client, and shuts down when the `with` block ends:
-
 ```python
 from steamctypes import Steam
-
-with Steam() as steam:
-    print("Hello,", steam.user.name)
-```
-
-Each area of the API is an attribute of the session: `user`, `friends`, `stats`, `leaderboards`,
-`cloud`, `overlay`, `apps` and `utils`. Calls answered by the local Steam client return at once:
-
-```python
-steam.stats.unlock("ACH_WIN_ONE_GAME")
-steam.stats.store()
-```
-
-Requests that go to Steam's servers return a `CallResult`. `wait()` blocks until the answer
-arrives; a main loop can check `done()` each frame instead:
-
-```python
-board = steam.leaderboards.find("Feet Traveled").wait(timeout=10)
-uploaded = board.upload(1234).wait(timeout=10)
-print("new rank:", uploaded.rank)
-```
-
-Steam reports events through callbacks. Subscribe a handler with `steam.on()`, and call
-`run_callbacks()` once a frame so that Steam can deliver them:
-
-```python
 from steamctypes.structs import GameOverlayActivated_t
 
+with Steam() as steam:
+    steam.stats.unlock("ACH_WIN_ONE_GAME")  # answered by the local client at once
+    steam.stats.store()
 
-@steam.on(GameOverlayActivated_t)
-def overlay_toggled(event: GameOverlayActivated_t) -> None:
-    app.paused = bool(event.m_bActive)
+    board = steam.leaderboards.find("Feet Traveled").wait(timeout=10)  # a server request
 
+    @steam.on(GameOverlayActivated_t)
+    def overlay_toggled(event: GameOverlayActivated_t) -> None:
+        app.paused = bool(event.m_bActive)
 
-while app.running:
-    steam.run_callbacks()
-    app.update()
+    while app.running:
+        steam.run_callbacks()  # delivers callbacks and call results
+        app.update()
 ```
 
-Whatever the Pythonic API does not cover yet is in `steam.raw`, under the names of the Steamworks
-API:
-
-```python
-found, played = steam.raw.ISteamUserStats.GetStatInt32("NumGames")
-```
+Each area of the API is an attribute of the session, and requests to Steam's servers return a
+`CallResult`. Anything not wrapped yet is in `steam.raw` under its Steamworks names, such as
+`steam.raw.ISteamUserStats.GetStatInt32("NumGames")`.
 
 ## Development
 
-Set up the environment and run the checks; none of them needs Steam, the SDK or the `steam_api`
-library:
-
 ```
-uv sync
-uv run ruff check .
-uv run pyright
-uv run pytest
+uv sync                             # set up the environment
+uv run pytest                       # tests, without Steam or the SDK
+uv run python -m tools.generator    # maintainers: regenerate the bindings from the SDK
 ```
 
-### Regenerating the Bindings
-
-Maintainers regenerate `src/steamctypes/_generated` from the Steamworks SDK; the generated files
-are never edited by hand. Copy the contents of the SDK's `sdk` folder to `vendor/steamworks/`, or
-set `STEAMWORKS_SDK_PATH`, then:
-
-```
-uv run python -m tools.sdk check       # the SDK matches sdk.lock
-uv run python -m tools.generator       # regenerate the bindings
-uv run python -m tools.abi --check     # compare with the SDK headers (needs LLVM)
-```
-
-To move to a new SDK version, run `uv run python -m tools.sdk lock` first, and
-`uv run python -m tools.abi` to record its struct layouts and signatures.
-[CONTRIBUTING.md](CONTRIBUTING.md) covers the full workflow, the remaining checks and the project's
-rules.
+The generated files in `src/steamctypes/_generated` are never edited by hand.
+[CONTRIBUTING.md](CONTRIBUTING.md) covers the SDK setup, the other checks and moving to a new SDK
+version.
 
 ## Steamworks SDK
 
