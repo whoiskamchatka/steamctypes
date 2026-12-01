@@ -1,8 +1,8 @@
 # steamctypes
 
-Auto-generated, pure-Python Steamworks bindings, built on `ctypes`: no compiled extension and no
-runtime dependencies. The game ships the `steam_api` library from the Steamworks SDK, and
-steamctypes calls Steam through it.
+steamctypes provides pure-Python bindings for the Steamworks API, built on `ctypes`. It has no
+compiled extension and no runtime dependencies: an app installs the package, ships the `steam_api`
+library from the Steamworks SDK, and calls Steam through it.
 
 ```python
 from steamctypes import Steam
@@ -12,34 +12,42 @@ with Steam() as steam:
     steam.stats.unlock("ACH_WIN_ONE_GAME")
     steam.stats.store()
 
-    while True:  # your game loop
+    while True:  # the app's main loop
         steam.run_callbacks()
 ```
 
-## What it covers
+## Features
 
-- A Pythonic API for the user and their friends, achievements and stats, leaderboards, Steam
-  Cloud files, the overlay, the app and its DLC, and the Steam client.
-- Callbacks and asynchronous call results, delivered on your own thread.
-- Every Steamworks interface a game can reach, as [raw interfaces](raw.md) with the names of the
-  Steamworks API and Python values.
+- **Pythonic API.** Users and friends, achievements and stats, leaderboards, Steam Cloud, the
+  overlay, apps and DLC, and client utilities, with Python types and exceptions.
+- **Complete raw bindings.** Every Steamworks interface available to an app, under the names of
+  the Steamworks API, with values converted to and from Python.
+- **Callbacks and call results.** Delivered on the app's own thread; steamctypes starts no threads.
+- **Verified against the SDK.** Struct layouts, function signatures and exported symbols are
+  checked against the SDK headers for every supported platform.
 
 ## Requirements
 
 - 64-bit CPython 3.11 or newer
 - Windows x64, Linux x64 or ARM64, or macOS
-- The `steam_api` library from Steamworks SDK 1.65 (`steamctypes.SDK_VERSION`), which your game
-  ships next to it
+- The `steam_api` library from Steamworks SDK 1.65 (`steamctypes.SDK_VERSION`)
 - A running Steam client
 
-Start with [Getting started](getting-started.md).
+## Next Steps
 
-## The Steamworks SDK is not included
+- [Getting Started](getting-started.md): installation, required files and the first session.
+- [User Guide](callbacks.md): callbacks and each area of the API.
+- [API Reference](reference.md): the session, call results, types and exceptions.
+- [Architecture](architecture.md): how the bindings are generated and verified.
+- [Contributing](contributing.md): development setup and regenerating the bindings.
 
-The SDK is proprietary. steamctypes contains no SDK headers, metadata or native libraries.
-Download the SDK from the [Steamworks partner site](https://partner.steamgames.com/downloads/list)
-and use it under Valve's terms; your game ships the SDK's redistributable library itself.
+## Legal
 
-steamctypes is an independent project, not affiliated with, endorsed by or sponsored by Valve
-Corporation. Steam and Steamworks are trademarks and/or registered trademarks of Valve Corporation
-in the U.S. and/or other countries.
+The Steamworks SDK is proprietary and is not included: steamctypes contains no SDK headers,
+metadata or native libraries. Download the SDK from the
+[Steamworks partner site](https://partner.steamgames.com/downloads/list) and use it under Valve's
+terms; each app ships the SDK's redistributable library itself.
+
+steamctypes is released under the Apache License 2.0. It is an independent project, not
+affiliated with, endorsed by or sponsored by Valve Corporation. Steam and Steamworks are
+trademarks and/or registered trademarks of Valve Corporation in the U.S. and/or other countries.

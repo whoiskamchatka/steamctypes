@@ -137,7 +137,7 @@ class Steam:
 
     @property
     def utils(self) -> Utils:
-        """The Steam client and the device the game runs on."""
+        """The Steam client and the device the app runs on."""
         return self._area(Utils)
 
     def _area(self, cls: Callable[[UserInterfaces], A]) -> A:
@@ -219,7 +219,7 @@ class Steam:
 
 
 def restart_app_if_necessary(app_id: int, lib_path: str | os.PathLike[str] | None = None) -> bool:
-    """Relaunch the game through Steam if needed. If this returns True, exit immediately.
+    """Relaunch the app through Steam if needed. If this returns True, exit immediately.
 
     During a session it uses the session's library, so lib_path must not be given then.
     """

@@ -35,7 +35,7 @@ class NotificationPosition(IntEnum):
 
 
 class Overlay:
-    """The Steam overlay over the game. GameOverlayActivated_t reports it opening and closing."""
+    """The Steam overlay over the app. GameOverlayActivated_t reports it opening and closing."""
 
     __slots__ = ("_friends", "_utils")
 
@@ -45,7 +45,7 @@ class Overlay:
 
     @property
     def enabled(self) -> bool:
-        """Whether the overlay can open; it may take a few seconds after the game starts."""
+        """Whether the overlay can open; it may take a few seconds after the app starts."""
         return self._utils.IsOverlayEnabled()
 
     def open(self, dialog: Dialog = "friends") -> None:

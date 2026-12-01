@@ -38,12 +38,12 @@ class Apps:
 
     @property
     def language(self) -> str:
-        """The language the user plays the game in, such as "english"."""
+        """The language the user runs the app in, such as "english"."""
         return self._apps.GetCurrentGameLanguage()
 
     @property
     def languages(self) -> list[str]:
-        """The languages the game supports."""
+        """The languages the app supports."""
         return [name for name in self._apps.GetAvailableGameLanguages().split(",") if name]
 
     @property
@@ -90,9 +90,9 @@ class Apps:
         self._apps.UninstallDLC(app_id)
 
     def launch_param(self, key: str) -> str:
-        """A parameter of the steam://run link that launched the game, or ""."""
+        """A parameter of the steam://run link that launched the app, or ""."""
         return self._apps.GetLaunchQueryParam(key)
 
     def launch_command_line(self) -> str:
-        """The command line of the steam://run link that launched the game, or ""."""
+        """The command line of the steam://run link that launched the app, or ""."""
         return self._apps.GetLaunchCommandLine(_TEXT_CAPACITY)[1]

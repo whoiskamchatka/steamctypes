@@ -1,4 +1,4 @@
-"""The user and their friends."""
+"""Users, friends, avatars and rich presence."""
 
 from dataclasses import dataclass
 from typing import Literal
@@ -37,8 +37,8 @@ class Friend:
     nickname: str | None  # the one the current user gave them
     state: PersonaState
     level: int
-    app_id: int | None  # the game they are playing
-    lobby: SteamID | None  # the lobby they are in, in that game
+    app_id: int | None  # the app they are running
+    lobby: SteamID | None  # the lobby they are in, in that app
 
 
 @dataclass(frozen=True)
@@ -98,9 +98,9 @@ class Friends:
     def get(self, user: SteamID | int) -> Friend:
         """What Steam knows about any user, not only friends."""
         raw = self._raw
-        playing, game = raw.GetFriendGamePlayed(user)
-        lobby = game.m_steamIDLobby.m_steamid
-        game_id = game.m_gameID.m_ulGameID
+        playing, info = raw.GetFriendGamePlayed(user)
+        lobby = info.m_steamIDLobby.m_steamid
+        game_id = info.m_gameID.m_ulGameID
         in_app = playing and (game_id >> _TYPE_SHIFT) & _TYPE_MASK != _TYPE_SHORTCUT
         return Friend(
             steam_id=SteamID(int(user)),

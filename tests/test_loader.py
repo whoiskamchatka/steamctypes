@@ -18,11 +18,11 @@ def test_find_library_search_order(tmp_path: Path, monkeypatch: pytest.MonkeyPat
         folder.mkdir()
         (folder / name).write_bytes(b"")
     monkeypatch.setenv(ENV_VAR, str(folders["env"]))
-    # A one-file PyInstaller game: the executable's folder, then the unpacked bundle.
+    # A one-file PyInstaller app: the executable's folder, then the unpacked bundle.
     monkeypatch.setattr(sys, "frozen", True, raising=False)
-    monkeypatch.setattr(sys, "executable", str(folders["exe"] / "game.exe"))
+    monkeypatch.setattr(sys, "executable", str(folders["exe"] / "app.exe"))
     monkeypatch.setattr(sys, "_MEIPASS", str(folders["bundle"]), raising=False)
-    monkeypatch.setattr(sys.modules["__main__"], "__file__", str(folders["script"] / "game.py"))
+    monkeypatch.setattr(sys.modules["__main__"], "__file__", str(folders["script"] / "app.py"))
     monkeypatch.chdir(folders["cwd"])
 
     def found(path: Path | None = None) -> str:
