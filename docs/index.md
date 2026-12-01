@@ -40,6 +40,7 @@ with Steam() as steam:
 - [API Reference](reference.md): the session, call results, types and exceptions.
 - [Architecture](architecture.md): how the bindings are generated and verified.
 - [Versions](versions.md): which SDK each release supports, and the versioning policy.
+- [Changelog](changelog.md): what changed in each release.
 - [Contributing](contributing.md): development setup and regenerating the bindings.
 
 ## Legal

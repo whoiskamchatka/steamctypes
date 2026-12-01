@@ -41,6 +41,7 @@ nav:
   - API Reference: reference.md
   - Architecture: architecture.md
   - Versions: versions.md
+  - Changelog: changelog.md
   - Contributing: contributing.md
 
 markdown_extensions:

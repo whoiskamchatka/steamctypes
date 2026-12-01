@@ -81,13 +81,13 @@ uv run python -m tools.abi --check
 Each release is built for one SDK version. The version follows Semantic Versioning: a new SDK or
 new features raise the minor version, bug fixes the patch version.
 
-1. Set `__version__` in `src/steamctypes/__init__.py`, and add the release to the compatibility
-   table in `docs/versions.md`.
+1. Set `__version__` in `src/steamctypes/__init__.py`, add the release to the compatibility
+   table in `docs/versions.md`, and describe it in a new section of `CHANGELOG.md`.
 2. Tag the release with the SDK version in the tag message, and push the tag:
    `git tag -a v0.1.0 -m "Steamworks SDK 1.65"`, then `git push origin v0.1.0`. The release
    workflow builds the package, checks it for SDK files and publishes it to TestPyPI, then PyPI.
 3. Title the GitHub release with both versions, such as "steamctypes 0.1.0 (Steamworks SDK
-   1.65)".
+   1.65)", and use the release's section of `CHANGELOG.md` as its notes.
 
 ## Live Testing
 
