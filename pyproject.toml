@@ -26,6 +26,7 @@ classifiers = [
 
 [dependency-groups]
 dev = ["ruff", "pyright", "pytest"]
+docs = ["mkdocs-material", "mkdocstrings[python]"]
 
 [tool.hatch.version]
 path = "src/steamctypes/__init__.py"
