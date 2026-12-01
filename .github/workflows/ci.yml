@@ -28,6 +28,8 @@ jobs:
       - run: uv run ruff format --check .
       - run: uv run pyright
       - run: uv run python -m tools.generator --verify
+      - run: uv build
+      - run: uv run python -m tools.check_dist dist
 
   test:
     strategy:

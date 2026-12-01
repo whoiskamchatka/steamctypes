@@ -31,6 +31,11 @@ docs = ["mkdocs-material", "mkdocstrings[python]"]
 [tool.hatch.version]
 path = "src/steamctypes/__init__.py"
 
+# Only what builds the wheel: hatch reads .gitignore but not .git/info/exclude, so a default sdist
+# picks up local files, and tools/ needs the SDK anyway.
+[tool.hatch.build.targets.sdist]
+include = ["/src"]
+
 [tool.ruff]
 target-version = "py311"
 line-length = 100
