@@ -1,4 +1,4 @@
-"""The Steam client and the device the game runs on."""
+"""The Steam client and the device the app runs on."""
 
 from datetime import UTC, datetime
 from enum import IntEnum
@@ -53,7 +53,7 @@ class Utils:
 
     @property
     def hardware(self) -> SteamHardware:
-        """The Steam device the game runs on."""
+        """The Steam device the app runs on."""
         return SteamHardware(self._raw.IsRunningOnSteamHardware())
 
     @property
@@ -105,7 +105,7 @@ class Utils:
         return text
 
     def show_keyboard(self, mode: KeyboardMode, x: int, y: int, width: int, height: int) -> bool:
-        """Show the floating keyboard, which types into the game, clear of the field at x, y.
+        """Show the floating keyboard, which types into the app, clear of the field at x, y.
 
         Returns whether it opened; FloatingGamepadTextInputDismissed_t follows.
         """

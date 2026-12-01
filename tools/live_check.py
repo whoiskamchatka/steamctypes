@@ -69,7 +69,7 @@ def main() -> int:
     app_id: int = args.app_id
     spacewar = app_id == SPACEWAR
 
-    # Steam reads the app id from this variable, by this exact name, when the game was not
+    # Steam reads the app id from this variable, by this exact name, when the app was not
     # launched through it.
     os.environ["SteamAppId"] = str(app_id)  # noqa: SIM112
     library = locate_sdk() / REDIST_DIR / library_folder() / library_name()

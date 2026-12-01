@@ -118,7 +118,7 @@ def test_a_leaderboard_steam_does_not_know(steam: Steam, fake: FakeSteamLibrary)
 def test_entries_are_read_when_another_thread_runs_the_frame(
     steam: Steam, fake: FakeSteamLibrary, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    # The game runs frames on another thread, which is waiting as the download starts.
+    # The app runs frames on another thread, which is waiting as the download starts.
     pump = threading.Thread(target=steam.run_callbacks)
 
     def download(this: int, board: int, request: int, start: int, end: int) -> int:

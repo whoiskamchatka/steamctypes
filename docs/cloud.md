@@ -1,22 +1,32 @@
 # Steam Cloud
 
 `steam.cloud` reads and writes the app's files in the user's Steam Cloud by name. Steam keeps a
-copy on the computer and syncs it with the cloud:
+local copy of each file and synchronizes it with the cloud. The app's quota is configured on the
+Steamworks site.
+
+## Reading and Writing Files
 
 ```python
 if steam.cloud.exists("save1.dat"):
-    print("saved:", steam.cloud.read("save1.dat"))
-with steam.cloud.batch():  # synced together
+    data = steam.cloud.read("save1.dat")
+steam.cloud.write("save1.dat", b"level 3")
+```
+
+Reading or deleting a missing file raises `FileNotFoundError`. A write that Steam rejects, because
+of an invalid name, a file over 100 MiB or an exceeded quota, raises `SteamError`.
+
+## Batches
+
+Writes and deletes inside `batch()` are synchronized together:
+
+```python
+with steam.cloud.batch():
     steam.cloud.write("save1.dat", b"level 3")
     steam.cloud.write("settings.ini", b"volume=80\n")
 ```
-
-Reading or deleting a missing file raises `FileNotFoundError`; a write Steam refuses raises
-`SteamError`. The app's cloud quota is set on the Steamworks site.
 
 ## API
 
 ::: steamctypes.cloud
     options:
       show_root_heading: false
-      heading_level: 3

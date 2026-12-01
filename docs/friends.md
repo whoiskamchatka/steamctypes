@@ -1,22 +1,34 @@
-# The user and their friends
+# Users and Friends
 
-`steam.user` is the user logged in to Steam, and `steam.friends` their friends:
+`steam.user` describes the user logged in to Steam. `steam.friends` covers their friends list,
+other users' profiles, avatars and rich presence.
+
+## Current User
 
 ```python
-print(steam.user.name, steam.user.level)
-
-for friend in steam.friends.all():
-    if friend.app_id is not None:
-        print(friend.name, "is playing", friend.app_id)
+print(steam.user.steam_id, steam.user.name, steam.user.level)
+if not steam.user.logged_on:
+    print("Steam is offline")
 ```
 
-`steam.friends.get(steam_id)` returns the same `Friend` for any user. Steam may not know a user's
-name or level yet: call `request_info()` and wait for `PersonaStateChange_t`.
+## Friends
+
+`all()` returns a `Friend` for each friend, with their name, nickname, status, Steam level, and the
+app and lobby they are in. `get(steam_id)` returns the same information for any user:
+
+```python
+for friend in steam.friends.all():
+    if friend.app_id is not None:
+        print(friend.name, "is running app", friend.app_id)
+```
+
+Steam may not have a user's name or level yet. `request_info()` fetches them, and
+`PersonaStateChange_t` follows once they arrive.
 
 ## Avatars
 
-`avatar()` returns the pixels of an avatar as RGBA bytes, or `None` while Steam fetches it. Try
-again when `AvatarImageLoaded_t` arrives:
+`avatar()` returns an avatar as RGBA pixels in one of three sizes: 32, 64 or 184 pixels square. It
+returns `None` while Steam downloads the image; `AvatarImageLoaded_t` follows when it is ready.
 
 ```python
 image = steam.friends.avatar(steam.user.steam_id, "medium")
@@ -24,15 +36,15 @@ if image is not None:
     texture = make_texture(image.width, image.height, image.rgba)
 ```
 
-## Rich presence
+## Rich Presence
 
-Rich presence is what friends see about the user's game, such as a status line:
+Rich presence is the status friends see for the user while the app runs:
 
 ```python
 steam.friends.set_rich_presence("status", "In the main menu")
 ```
 
-The keys Steam shows, such as `steam_display`, are described in the
+The keys Steam displays, such as `steam_display`, are described in the
 [Steamworks documentation](https://partner.steamgames.com/doc/features/enhancedrichpresence).
 
 ## API
@@ -40,4 +52,3 @@ The keys Steam shows, such as `steam_display`, are described in the
 ::: steamctypes.friends
     options:
       show_root_heading: false
-      heading_level: 3

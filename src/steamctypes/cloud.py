@@ -22,7 +22,7 @@ class Quota:
 
 
 class Cloud:
-    """The app's files in the user's Steam Cloud, by name. Steam syncs them when the game exits."""
+    """The app's files in the user's Steam Cloud, by name. Steam syncs them when the app exits."""
 
     __slots__ = ("_raw",)
 
