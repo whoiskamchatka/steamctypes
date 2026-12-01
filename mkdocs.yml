@@ -1,0 +1,65 @@
+site_name: steamctypes
+site_description: Auto-generated, pure-Python Steamworks bindings.
+site_url: https://whoiskamchatka.github.io/steamctypes/
+repo_url: https://github.com/whoiskamchatka/steamctypes
+repo_name: whoiskamchatka/steamctypes
+edit_uri: ""
+strict: true
+
+theme:
+  name: material
+  features:
+    - content.code.copy
+    - navigation.sections
+    - navigation.footer
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      toggle:
+        icon: material/brightness-7
+        name: Dark mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      toggle:
+        icon: material/brightness-4
+        name: Light mode
+
+nav:
+  - Home: index.md
+  - Getting started: getting-started.md
+  - Callbacks and call results: callbacks.md
+  - Guides:
+      - The user and their friends: friends.md
+      - Achievements and stats: stats.md
+      - Leaderboards: leaderboards.md
+      - Steam Cloud: cloud.md
+      - The overlay: overlay.md
+      - The app and its DLC: apps.md
+      - The Steam client: utils.md
+      - Raw interfaces: raw.md
+  - Reference: reference.md
+
+markdown_extensions:
+  - admonition
+  - toc:
+      permalink: true
+  - pymdownx.highlight
+  - pymdownx.superfences
+
+plugins:
+  - search
+  - mkdocstrings:
+      handlers:
+        python:
+          paths: [src]
+          options:
+            show_source: false
+            show_root_heading: true
+            show_root_full_path: false
+            show_if_no_docstring: true
+            show_signature_annotations: true
+            separate_signature: true
+            signature_crossrefs: true
+            members_order: source
+            filters: ["!^_"]
+            heading_level: 2

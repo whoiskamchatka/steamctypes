@@ -9,6 +9,7 @@ __pycache__/
 # Build
 build/
 dist/
+site/
 
 # Tool caches
 .pytest_cache/
